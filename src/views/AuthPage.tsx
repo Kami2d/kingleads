@@ -187,8 +187,8 @@ export function AuthPage({ mode }: AuthPageProps) {
           {!configured ? (
             <div className="mb-5 rounded-[11px] border border-[color:var(--line-strong)] bg-[color:var(--warning-soft)] px-3.5 py-3 text-[10.5px] leading-relaxed text-ink">
               <strong>Configuração pendente.</strong> Preencha{' '}
-              <code>NEXT_PUBLIC_SUPABASE_URL</code> e <code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code> no
-              arquivo{' '}
+              <code>NEXT_PUBLIC_SUPABASE_URL</code> e{' '}
+              <code>NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code> no arquivo{' '}
               <code>.env</code> e reinicie o servidor para habilitar o acesso.
             </div>
           ) : null}

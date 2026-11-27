@@ -1,25 +1,22 @@
 import { createClient, type SupabaseClient, type SupportedStorage } from '@supabase/supabase-js'
 
 const url = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? '').trim()
-const anonKey = (
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??
-  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
-  ''
-).trim()
+const publishableKey = (process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? '').trim()
+const legacyAnonKey = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '').trim()
 
 const hasPlaceholder = (value: string) =>
   /SEU[-_ ]|SUA[-_ ]|SUBSTITUA|CHANGE_ME|EXAMPLE/i.test(value)
 
-/** Aceita a anon key JWT legada ou a publishable key mais recente. */
+/** Aceita a publishable key mais recente ou a anon key JWT legada. */
 const hasAnonKeyShape = (value: string) =>
-  /^eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(value) ||
-  /^sb_publishable_[A-Za-z0-9_-]+$/.test(value)
+  /^sb_publishable_[A-Za-z0-9_-]+$/.test(value) ||
+  /^eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(value)
+
+const publicKey =
+  [publishableKey, legacyAnonKey].find((value) => value && !hasPlaceholder(value)) ?? ''
 
 export const isSupabaseConfigured = Boolean(
-  url.startsWith('https://') &&
-    hasAnonKeyShape(anonKey) &&
-    !hasPlaceholder(url) &&
-    !hasPlaceholder(anonKey),
+  url.startsWith('https://') && hasAnonKeyShape(publicKey) && !hasPlaceholder(url),
 )
 
 /**
@@ -42,7 +39,7 @@ const memoryStorage: SupportedStorage = (() => {
 })()
 
 export const supabase: SupabaseClient | null = isSupabaseConfigured
-  ? createClient(url, anonKey, {
+  ? createClient(url, publicKey, {
       auth: {
         persistSession: false,
         autoRefreshToken: true,

@@ -93,7 +93,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <span>
                     Supabase não configurado. Preencha{' '}
                     <strong>NEXT_PUBLIC_SUPABASE_URL</strong> e{' '}
-                    <strong>NEXT_PUBLIC_SUPABASE_ANON_KEY</strong> no arquivo <code>.env</code> para
+                    <strong>NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</strong> no arquivo{' '}
+                    <code>.env</code> para
                     salvar os dados na nuvem.
                   </span>
                 </div>

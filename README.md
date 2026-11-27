@@ -33,13 +33,14 @@ npm run lint     # oxlint
    | Variável | Onde encontrar | Uso |
    | --- | --- | --- |
    | `NEXT_PUBLIC_SUPABASE_URL` | Project Settings → API → Project URL | Browser (segura) |
-   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Project Settings → API → anon/public | Browser (respeita RLS) |
+   | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Project Settings → API → publishable key | Browser (respeita RLS) |
+   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Opcional — anon key JWT legada (fallback) | Browser (respeita RLS) |
    | `NEXT_PUBLIC_API_URL` | Opcional | API própria, se existir |
    | `SUPABASE_SERVICE_ROLE_KEY` | Project Settings → API → service_role | **Somente servidor/CI — nunca no bundle** |
    | `DATABASE_URL` | Project Settings → Database → Connection string | Migrações/CLI |
    | `SUPABASE_PROJECT_REF` | Project Settings → Geral | Scripts de deploy |
 
-   > Variáveis com prefixo `NEXT_PUBLIC_*` são embutidas no JavaScript do navegador. Apenas URL, chave anon e API URL usam esse prefixo — **nunca** dê prefixo público à service role key, ao JWT secret ou às conexões Postgres.
+   > Variáveis com prefixo `NEXT_PUBLIC_*` são embutidas no JavaScript do navegador. Apenas URL, publishable key (ou a anon legada) e API URL usam esse prefixo — **nunca** dê prefixo público à service role key, ao JWT secret ou às conexões Postgres.
 
 5. Reinicie `npm run dev` e acesse `/cadastro` para criar a primeira conta.
 
@@ -80,7 +81,7 @@ npm run build
 npm run start
 ```
 
-Configure `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_ANON_KEY` na plataforma de hospedagem (lidas durante o build) e cadastre as URLs de site e redirect em **Authentication → URL Configuration**.
+Configure `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (ou a anon key legada em `NEXT_PUBLIC_SUPABASE_ANON_KEY`) na plataforma de hospedagem (lidas durante o build) e cadastre as URLs de site e redirect em **Authentication → URL Configuration**.
 
 ## Páginas
 
