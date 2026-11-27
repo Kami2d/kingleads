@@ -11,7 +11,7 @@ import {
 } from 'lucide-react'
 import type { PeriodKey } from '../types'
 import { PERIOD_OPTIONS } from '../data/catalog'
-import { dashboardData } from '../data/referenceData'
+import { buildDashboardData, buildTeamMembers } from '../lib/dashboard-data'
 import { useAppData } from '../contexts/AppDataContext'
 import { useMountedLoading } from '../hooks/useMountedLoading'
 import { useToast } from '../contexts/ToastContext'
@@ -49,17 +49,29 @@ const PERIOD_LABEL: Record<PeriodKey, string> = {
   personalizado: 'Período personalizado',
 }
 
+function EmptyChart({ message }: { message: string }) {
+  return (
+    <div className="flex min-h-[220px] items-center justify-center rounded-[10px] bg-[color:var(--surface-soft)] px-4 text-center">
+      <p className="text-[11px] text-muted">{message}</p>
+    </div>
+  )
+}
+
 export function DashboardPage() {
   const navigate = useNavigate()
   const { toast } = useToast()
-  const { activities, appointments, leads } = useAppData()
+  const { activities, appointments, leads, deals, charges } = useAppData()
   const loading = useMountedLoading(760)
   const [period, setPeriod] = useState<PeriodKey>('30d')
   const [rangeOpen, setRangeOpen] = useState(false)
   const [rangeStart, setRangeStart] = useState(toDateInput(addDays(new Date(), -29)))
   const [rangeEnd, setRangeEnd] = useState(toDateInput(new Date()))
 
-  const data = dashboardData[period]
+  const data = useMemo(
+    () => buildDashboardData({ leads, deals, charges, period, rangeStart, rangeEnd }),
+    [leads, deals, charges, period, rangeStart, rangeEnd],
+  )
+  const members = useMemo(() => buildTeamMembers(deals), [deals])
   const currentTotal = useMemo(
     () => data.current.reduce((sum, value) => sum + value, 0),
     [data.current],
@@ -153,10 +165,9 @@ export function DashboardPage() {
         <div className="min-w-0 flex-1">
           <p className="text-[11.5px] font-semibold text-ink">Insight da Aurora</p>
           <p className="mt-0.5 text-[10.5px] leading-relaxed text-muted">
-            {leads.filter((lead) => lead.status === 'qualificado').length} leads qualificados
-            aguardam follow-up e o pipeline tem{' '}
-            {formatNumber(leads.filter((lead) => lead.status === 'em_negociacao').length)} negociações
-            em aberto. Priorize os contatos com maior valor potencial.
+            {leads.length === 0
+              ? 'Nenhum lead cadastrado ainda. Crie o primeiro lead para acompanhar a operação.'
+              : `${leads.filter((lead) => lead.status === 'qualificado').length} leads qualificados aguardam follow-up e o pipeline tem ${formatNumber(leads.filter((lead) => lead.status === 'em_negociacao').length)} negociações em aberto. Priorize os contatos com maior valor potencial.`}
           </p>
         </div>
         <Button variant="soft" size="sm" onClick={() => navigate('/leads')}>
@@ -264,11 +275,15 @@ export function DashboardPage() {
                   <p className="text-[9.5px] text-faint">média do período</p>
                 </div>
               </div>
-              <AcquisitionChart
-                labels={data.labels}
-                current={data.current}
-                previous={data.previous}
-              />
+              {currentTotal > 0 ? (
+                <AcquisitionChart
+                  labels={data.labels}
+                  current={data.current}
+                  previous={data.previous}
+                />
+              ) : (
+                <EmptyChart message="Nenhum lead criado neste período." />
+              )}
             </Panel>
 
             <Panel
@@ -277,18 +292,28 @@ export function DashboardPage() {
               subtitle="Taxa de fechamento do período"
               icon={<Target size={15} />}
             >
-              <ConversionDonut
-                converted={data.conversion.converted}
-                open={data.conversion.open}
-              />
-              <div className="mt-3 rounded-[9px] bg-[color:var(--surface-soft)] px-3 py-2.5 text-center">
-                <p className="text-[10px] leading-relaxed text-muted">
-                  <span className="font-semibold text-[color:var(--success-ink)]">
-                    {formatPercent((data.conversion.converted / Math.max(1, data.conversion.converted + data.conversion.open)) * 100)}
-                  </span>{' '}
-                  dos leads do período avançaram para cliente.
-                </p>
-              </div>
+              {currentTotal > 0 ? (
+                <>
+                  <ConversionDonut
+                    converted={data.conversion.converted}
+                    open={data.conversion.open}
+                  />
+                  <div className="mt-3 rounded-[9px] bg-[color:var(--surface-soft)] px-3 py-2.5 text-center">
+                    <p className="text-[10px] leading-relaxed text-muted">
+                      <span className="font-semibold text-[color:var(--success-ink)]">
+                        {formatPercent(
+                          (data.conversion.converted /
+                            Math.max(1, data.conversion.converted + data.conversion.open)) *
+                            100,
+                        )}
+                      </span>{' '}
+                      dos leads do período avançaram para cliente.
+                    </p>
+                  </div>
+                </>
+              ) : (
+                <EmptyChart message="Nenhum lead para calcular a conversão." />
+              )}
             </Panel>
 
             <Panel
@@ -297,7 +322,11 @@ export function DashboardPage() {
               subtitle="Da entrada ao fechamento"
               icon={<Target size={15} />}
             >
-              <FunnelChart stages={data.funnel} />
+              {data.funnel[0]?.value ? (
+                <FunnelChart stages={data.funnel} />
+              ) : (
+                <EmptyChart message="Nenhuma oportunidade criada neste período." />
+              )}
             </Panel>
 
             <Panel
@@ -306,13 +335,19 @@ export function DashboardPage() {
               subtitle="Canais de aquisição"
               icon={<Users size={15} />}
             >
-              <SourcesChart sources={data.sources} />
-              <div className="mt-3 flex items-center justify-between border-t border-[color:var(--line)] pt-3">
-                <span className="text-[10px] text-muted">Total no período</span>
-                <span className="text-[11.5px] font-semibold tabular-nums text-ink">
-                  {formatNumber(data.sources.reduce((sum, item) => sum + item.value, 0))}
-                </span>
-              </div>
+              {currentTotal > 0 ? (
+                <>
+                  <SourcesChart sources={data.sources} />
+                  <div className="mt-3 flex items-center justify-between border-t border-[color:var(--line)] pt-3">
+                    <span className="text-[10px] text-muted">Total no período</span>
+                    <span className="text-[11.5px] font-semibold tabular-nums text-ink">
+                      {formatNumber(data.sources.reduce((sum, item) => sum + item.value, 0))}
+                    </span>
+                  </div>
+                </>
+              ) : (
+                <EmptyChart message="Nenhuma origem registrada neste período." />
+              )}
             </Panel>
 
             <Panel
@@ -356,7 +391,7 @@ export function DashboardPage() {
               subtitle="Receita e metas do mês"
               icon={<BadgeCheck size={15} />}
             >
-              <TeamPerformance />
+              <TeamPerformance members={members} />
             </Panel>
           </div>
         </>

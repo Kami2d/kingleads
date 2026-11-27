@@ -4,7 +4,6 @@ import {
   LEAD_ORIGIN_OPTIONS,
   LEAD_STATUS_OPTIONS,
 } from '../../data/catalog'
-import { owners } from '../../data/referenceData'
 import { useAppData } from '../../contexts/AppDataContext'
 import { useToast } from '../../contexts/ToastContext'
 import { Modal } from '../../components/ui/Modal'
@@ -48,7 +47,7 @@ const emptyForm = (owner: string): FormState => ({
 })
 
 export function LeadFormModal({ open, onClose, lead }: LeadFormModalProps) {
-  const { addLead, updateLead, profile } = useAppData()
+  const { addLead, updateLead, profile, owners } = useAppData()
   const { toast } = useToast()
   const [form, setForm] = useState<FormState>(emptyForm(profile.name))
   const [errors, setErrors] = useState<Partial<Record<'name' | 'company' | 'email', string>>>({})

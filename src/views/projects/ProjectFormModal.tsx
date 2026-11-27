@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Project, ProjectStatus } from '../../types'
 import { PROJECT_STATUS_META, PROJECT_STATUS_OPTIONS } from '../../data/catalog'
-import { owners } from '../../data/referenceData'
 import { useAppData } from '../../contexts/AppDataContext'
 import { useToast } from '../../contexts/ToastContext'
 import { Modal } from '../../components/ui/Modal'
@@ -30,7 +29,7 @@ interface FormState {
 }
 
 export function ProjectFormModal({ open, onClose, project }: ProjectFormModalProps) {
-  const { addProject, updateProject, profile } = useAppData()
+  const { addProject, updateProject, profile, owners } = useAppData()
   const { toast } = useToast()
   const [form, setForm] = useState<FormState>(() => emptyForm(profile.name))
   const [errors, setErrors] = useState<

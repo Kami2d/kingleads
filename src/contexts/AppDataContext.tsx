@@ -50,6 +50,7 @@ interface AppDataContextValue {
 
   profile: Profile
   updateProfile: (patch: Partial<Profile>) => void
+  owners: string[]
 
   leads: Lead[]
   addLead: (input: NewLeadInput) => Lead
@@ -178,6 +179,14 @@ export function AppDataProvider({
   const { data: notifications, setData: setNotifications } = notificationsState
   const { data: automations, setData: setAutomations } = automationsState
   const { data: conversations, setData: setConversations } = conversationsState
+
+  const owners = useMemo(() => {
+    const names = new Set<string>([profile.name])
+    for (const item of [...leads, ...deals, ...projects, ...appointments]) {
+      if (item.owner?.trim()) names.add(item.owner.trim())
+    }
+    return Array.from(names).sort((a, b) => a.localeCompare(b, 'pt-BR'))
+  }, [profile.name, leads, deals, projects, appointments])
 
   const dataState = useMemo(
     () => ({
@@ -570,6 +579,7 @@ export function AppDataProvider({
         dataState,
         profile,
         updateProfile,
+        owners,
         leads,
         addLead,
         addLeads,

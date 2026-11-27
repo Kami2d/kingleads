@@ -22,7 +22,6 @@ import {
   LEAD_STATUS_META,
   LEAD_STATUS_OPTIONS,
 } from '../data/catalog'
-import { owners } from '../data/referenceData'
 import { useAppData } from '../contexts/AppDataContext'
 import { useToast } from '../contexts/ToastContext'
 import { PageHeader } from '../components/ui/PageHeader'
@@ -57,7 +56,7 @@ const ORIGIN_TONE: Record<LeadOrigin, Tone> = {
 }
 
 export function LeadsPage() {
-  const { leads, deleteLead, deleteLeads } = useAppData()
+  const { leads, deleteLead, deleteLeads, owners } = useAppData()
   const { toast } = useToast()
   const navigate = useNavigate()
   const location = useLocation()

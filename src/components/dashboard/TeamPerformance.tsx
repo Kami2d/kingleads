@@ -1,41 +1,28 @@
 import { Trophy } from 'lucide-react'
-import { teamMembers, monthlyGoal } from '../../data/referenceData'
+import type { TeamMember } from '../../types'
 import { Avatar } from '../ui/Avatar'
-import { Progress } from '../ui/Progress'
 import { formatCurrencyShort, formatNumber } from '../../utils/format'
 
-export function TeamPerformance() {
-  const members = [...teamMembers].sort((a, b) => b.revenue - a.revenue)
+export function TeamPerformance({ members }: { members: TeamMember[] }) {
   const total = members.reduce((sum, member) => sum + member.revenue, 0)
-  const goalProgress = (total / monthlyGoal) * 100
-  const leader = members[0]
-  const maxRevenue = leader?.revenue ?? 1
+  const maxRevenue = members[0]?.revenue ?? 1
+
+  if (members.length === 0) {
+    return (
+      <div className="flex min-h-[220px] items-center justify-center rounded-[10px] bg-[color:var(--surface-soft)] px-4 text-center">
+        <p className="text-[11px] text-muted">Nenhuma venda fechada neste mês.</p>
+      </div>
+    )
+  }
 
   return (
     <div>
       <div className="inset-surface mb-4 p-3.5">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="text-[9.5px] font-medium uppercase tracking-[0.09em] text-faint">
-              Meta do mês
-            </p>
-            <p className="mt-1 text-[16px] font-semibold tabular-nums text-ink">
-              {formatCurrencyShort(total)}
-              <span className="ml-1 text-[10px] font-medium text-faint">
-                / {formatCurrencyShort(monthlyGoal)}
-              </span>
-            </p>
-          </div>
-          <span
-            className="badge"
-            style={{ color: 'var(--success-ink)', backgroundColor: 'var(--success-soft)' }}
-          >
-            {Math.round(goalProgress)}%
-          </span>
-        </div>
-        <Progress value={goalProgress} tone={goalProgress >= 80 ? 'success' : 'accent'} height={6} className="mt-2.5" />
-        <p className="mt-2 text-[9.5px] text-muted">
-          Faltam {formatCurrencyShort(Math.max(0, monthlyGoal - total))} para bater a meta
+        <p className="text-[9.5px] font-medium uppercase tracking-[0.09em] text-faint">
+          Receita fechada no mês
+        </p>
+        <p className="mt-1 text-[16px] font-semibold tabular-nums text-ink">
+          {formatCurrencyShort(total)}
         </p>
       </div>
 

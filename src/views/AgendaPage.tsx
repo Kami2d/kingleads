@@ -21,7 +21,6 @@ import {
   APPOINTMENT_TYPES,
   TONE_STYLES,
 } from '../data/catalog'
-import { owners } from '../data/referenceData'
 import { useAppData } from '../contexts/AppDataContext'
 import { useToast } from '../contexts/ToastContext'
 import { PageHeader } from '../components/ui/PageHeader'
@@ -63,7 +62,7 @@ const typeOptions = [
 ]
 
 export function AgendaPage() {
-  const { appointments, deleteAppointment } = useAppData()
+  const { appointments, deleteAppointment, owners } = useAppData()
   const { toast } = useToast()
   const [searchParams, setSearchParams] = useSearchParams()
   const location = useLocation()

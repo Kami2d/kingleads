@@ -115,4 +115,4 @@ supabase/
   migrations/   # Schema seguro (sem seed) e migração de endurecimento
 ```
 
-> Os gráficos do dashboard, a equipe exibida em "Performance" e as métricas do agente ainda usam séries de referência estáticas em `src/data/referenceData.ts`. Elas não gravam dados no banco e podem ser trocadas por consultas agregadas em uma próxima etapa.
+> Dashboard e "Performance da equipe" são calculados a partir dos registros reais do Supabase (leads, negócios e cobranças). Sem registros, os painéis exibem estado vazio. As métricas do agente em `src/data/referenceData.ts` ainda são estáticas.

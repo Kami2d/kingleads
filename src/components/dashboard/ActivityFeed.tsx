@@ -19,6 +19,14 @@ const ACTIVITY_ICON: Record<ActivityType, typeof Users> = {
 }
 
 export function ActivityFeed({ activities, limit = 6 }: { activities: Activity[]; limit?: number }) {
+  if (activities.length === 0) {
+    return (
+      <div className="flex min-h-[180px] items-center justify-center rounded-[10px] bg-[color:var(--surface-soft)] px-4 text-center">
+        <p className="text-[11px] text-muted">Nenhuma atividade registrada ainda.</p>
+      </div>
+    )
+  }
+
   return (
     <div className="timeline space-y-3.5">
       {activities.slice(0, limit).map((activity) => {

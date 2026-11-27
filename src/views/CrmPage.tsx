@@ -20,7 +20,6 @@ import {
   PRIORITY_OPTIONS,
   TONE_STYLES,
 } from '../data/catalog'
-import { owners } from '../data/referenceData'
 import { useAppData } from '../contexts/AppDataContext'
 import { useToast } from '../contexts/ToastContext'
 import { PageHeader } from '../components/ui/PageHeader'
@@ -48,7 +47,7 @@ const STAGE_PROBABILITY: Record<DealStage, number> = {
 }
 
 export function CrmPage() {
-  const { deals, moveDeal, deleteDeal } = useAppData()
+  const { deals, moveDeal, deleteDeal, owners } = useAppData()
   const { toast } = useToast()
   const [searchParams, setSearchParams] = useSearchParams()
 

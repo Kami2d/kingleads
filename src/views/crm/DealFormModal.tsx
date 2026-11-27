@@ -5,7 +5,6 @@ import {
   DEAL_STAGE_META,
   PRIORITY_OPTIONS,
 } from '../../data/catalog'
-import { owners } from '../../data/referenceData'
 import { useAppData } from '../../contexts/AppDataContext'
 import { useToast } from '../../contexts/ToastContext'
 import { Modal } from '../../components/ui/Modal'
@@ -38,7 +37,7 @@ const stageOptions = DEAL_STAGES.map((stage) => ({
 }))
 
 export function DealFormModal({ open, onClose, deal, initialStage }: DealFormModalProps) {
-  const { addDeal, updateDeal, addDealNote, profile } = useAppData()
+  const { addDeal, updateDeal, addDealNote, profile, owners } = useAppData()
   const { toast } = useToast()
   const [form, setForm] = useState<FormState>(() => emptyForm(profile.name, initialStage))
   const [errors, setErrors] = useState<Partial<Record<'title' | 'company' | 'contactName', string>>>(

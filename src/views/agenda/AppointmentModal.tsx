@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Appointment, AppointmentType } from '../../types'
 import { APPOINTMENT_TYPE_META, APPOINTMENT_TYPES } from '../../data/catalog'
-import { owners } from '../../data/referenceData'
 import { appointmentISO, useAppData } from '../../contexts/AppDataContext'
 import { useToast } from '../../contexts/ToastContext'
 import { Modal } from '../../components/ui/Modal'
@@ -43,7 +42,7 @@ export function AppointmentModal({
   defaultDate,
   defaultContact,
 }: AppointmentModalProps) {
-  const { addAppointment, updateAppointment, leads, profile } = useAppData()
+  const { addAppointment, updateAppointment, leads, profile, owners } = useAppData()
   const { toast } = useToast()
   const [form, setForm] = useState<FormState>(() =>
     emptyForm(profile.name, defaultDate ?? dateKey(new Date()), defaultContact),

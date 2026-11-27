@@ -12,7 +12,6 @@ import {
 } from 'lucide-react'
 import type { Project } from '../../types'
 import { PROJECT_STATUS_META } from '../../data/catalog'
-import { owners } from '../../data/referenceData'
 import { useAppData } from '../../contexts/AppDataContext'
 import { useToast } from '../../contexts/ToastContext'
 import { Drawer } from '../../components/ui/Drawer'
@@ -43,6 +42,7 @@ interface ProjectDrawerProps {
 export function ProjectDrawer({ project, open, onClose, onEdit, onDelete }: ProjectDrawerProps) {
   const {
     profile,
+    owners,
     updateProjectProgress,
     updateProjectNotes,
     addProjectTask,

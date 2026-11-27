@@ -21,7 +21,6 @@ import {
   PROJECT_STATUS_OPTIONS,
   TONE_STYLES,
 } from '../data/catalog'
-import { owners } from '../data/referenceData'
 import { useAppData } from '../contexts/AppDataContext'
 import { useToast } from '../contexts/ToastContext'
 import { PageHeader } from '../components/ui/PageHeader'
@@ -47,7 +46,7 @@ type SortMode = 'prazo' | 'valor' | 'progresso' | 'nome'
 const OPEN_STATUSES: ProjectStatus[] = ['planejamento', 'andamento', 'aguardando', 'revisao']
 
 export function ProjectsPage() {
-  const { projects, deleteProject } = useAppData()
+  const { projects, deleteProject, owners } = useAppData()
   const { toast } = useToast()
   const navigate = useNavigate()
   const location = useLocation()
