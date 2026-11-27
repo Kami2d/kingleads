@@ -6,8 +6,6 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { useLocalStorage } from '../hooks/useLocalStorage'
-
 interface UiContextValue {
   sidebarCollapsed: boolean
   setSidebarCollapsed: (collapsed: boolean) => void
@@ -23,14 +21,9 @@ interface UiContextValue {
 const UiContext = createContext<UiContextValue | null>(null)
 
 export function UiProvider({ children }: { children: ReactNode }) {
-  const [sidebarCollapsed, setSidebarCollapsedState] = useLocalStorage(
-    'kingleads:sidebar-collapsed',
-    false,
-  )
-  const [reduceMotion, setReduceMotionState] = useLocalStorage(
-    'kingleads:reduce-motion',
-    false,
-  )
+  // Preferências de interface vivem somente em memória.
+  const [sidebarCollapsed, setSidebarCollapsedState] = useState(false)
+  const [reduceMotion, setReduceMotionState] = useState(false)
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
   const [commandOpen, setCommandOpen] = useState(false)
 

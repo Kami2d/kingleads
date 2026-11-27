@@ -1,5 +1,5 @@
 import { Trophy } from 'lucide-react'
-import { teamMembers, monthlyGoal } from '../../data/mockData'
+import { teamMembers, monthlyGoal } from '../../data/referenceData'
 import { Avatar } from '../ui/Avatar'
 import { Progress } from '../ui/Progress'
 import { formatCurrencyShort, formatNumber } from '../../utils/format'

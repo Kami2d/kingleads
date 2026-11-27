@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Project, ProjectStatus } from '../../types'
 import { PROJECT_STATUS_META, PROJECT_STATUS_OPTIONS } from '../../data/catalog'
-import { owners } from '../../data/mockData'
+import { owners } from '../../data/referenceData'
 import { useAppData } from '../../contexts/AppDataContext'
 import { useToast } from '../../contexts/ToastContext'
 import { Modal } from '../../components/ui/Modal'

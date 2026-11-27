@@ -1,7 +1,7 @@
 /**
  * Camada de serviço preparada para a futura API.
  *
- * A interface do KingLeads consome os dados de `data/mockData.ts` através do
+ * A interface do KingLeads consome os dados de `data/referenceData.ts` através do
  * AppDataContext nesta primeira etapa. Ao conectar o backend, basta substituir
  * as implementações abaixo por chamadas `fetch` mantendo os mesmos contratos.
  */

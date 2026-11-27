@@ -21,7 +21,7 @@ import {
   APPOINTMENT_TYPES,
   TONE_STYLES,
 } from '../data/catalog'
-import { owners } from '../data/mockData'
+import { owners } from '../data/referenceData'
 import { useAppData } from '../contexts/AppDataContext'
 import { useToast } from '../contexts/ToastContext'
 import { PageHeader } from '../components/ui/PageHeader'

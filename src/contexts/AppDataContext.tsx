@@ -1,4 +1,5 @@
-import { createContext, useContext, useState, type ReactNode } from 'react'
+import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
+import type { User } from '@supabase/supabase-js'
 import type {
   Activity,
   ActivityType,
@@ -18,19 +19,9 @@ import type {
   Project,
   ProjectTask,
 } from '../types'
-import {
-  activitiesSeed,
-  agentSettingsSeed,
-  appointmentsSeed,
-  automationsSeed,
-  chargesSeed,
-  conversationsSeed,
-  dealsSeed,
-  leadsSeed,
-  notificationsSeed,
-  profileSeed,
-  projectsSeed,
-} from '../data/mockData'
+import { agentSettingsSeed, profileSeed } from '../data/referenceData'
+import { isSupabaseConfigured } from '../lib/supabase'
+import { useSupabaseCollection, useSupabaseSetting } from '../hooks/useSupabaseState'
 import { uid } from '../utils/id'
 import { combineDateAndTime } from '../utils/date'
 
@@ -51,6 +42,12 @@ export type NewProjectInput = Omit<Project, 'id' | 'tasks' | 'updates'> & {
 }
 
 interface AppDataContextValue {
+  dataState: {
+    configured: boolean
+    loading: boolean
+    error: string | null
+  }
+
   profile: Profile
   updateProfile: (patch: Partial<Profile>) => void
 
@@ -110,18 +107,110 @@ interface AppDataContextValue {
 
 const AppDataContext = createContext<AppDataContextValue | null>(null)
 
-export function AppDataProvider({ children }: { children: ReactNode }) {
-  const [profile, setProfile] = useState<Profile>(profileSeed)
-  const [leads, setLeads] = useState<Lead[]>(leadsSeed)
-  const [deals, setDeals] = useState<Deal[]>(dealsSeed)
-  const [appointments, setAppointments] = useState<Appointment[]>(appointmentsSeed)
-  const [projects, setProjects] = useState<Project[]>(projectsSeed)
-  const [charges, setCharges] = useState<Charge[]>(chargesSeed)
-  const [activities, setActivities] = useState<Activity[]>(activitiesSeed)
-  const [notifications, setNotifications] = useState<NotificationItem[]>(notificationsSeed)
-  const [agentSettings, setAgentSettings] = useState<AgentSettings>(agentSettingsSeed)
-  const [automations, setAutomations] = useState<Automation[]>(automationsSeed)
-  const [conversations, setConversations] = useState<Conversation[]>(conversationsSeed)
+/** Perfil inicial do usuário autenticado, usado apenas se não houver registro salvo. */
+function profileForUser(user: User): Profile {
+  const email = user.email ?? ''
+  const name = (email.split('@')[0] || '')
+    .split(/[._-]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ')
+
+  return {
+    ...profileSeed,
+    name: name || profileSeed.name,
+    email,
+    role: 'Administrador',
+  }
+}
+
+export function AppDataProvider({
+  children,
+  user,
+}: {
+  children: ReactNode
+  user: User
+}) {
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const profileFallback = useMemo(() => profileForUser(user), [user])
+
+  const reportError = (key: string) => (message: string | null) => {
+    setErrors((current) => {
+      if (message === null) {
+        if (!current[key]) return current
+        const next = { ...current }
+        delete next[key]
+        return next
+      }
+      if (current[key] === message) return current
+      return { ...current, [key]: message }
+    })
+  }
+
+  const profileState = useSupabaseSetting<Profile>(
+    'profile',
+    profileFallback,
+    reportError('profile'),
+  )
+  const agentSettingsState = useSupabaseSetting<AgentSettings>(
+    'agent_settings',
+    agentSettingsSeed,
+    reportError('agentSettings'),
+  )
+  const leadsState = useSupabaseCollection<Lead>('leads', reportError('leads'))
+  const dealsState = useSupabaseCollection<Deal>('deals', reportError('deals'))
+  const appointmentsState = useSupabaseCollection<Appointment>('appointments', reportError('appointments'))
+  const projectsState = useSupabaseCollection<Project>('projects', reportError('projects'))
+  const chargesState = useSupabaseCollection<Charge>('charges', reportError('charges'))
+  const activitiesState = useSupabaseCollection<Activity>('activities', reportError('activities'))
+  const notificationsState = useSupabaseCollection<NotificationItem>('notifications', reportError('notifications'))
+  const automationsState = useSupabaseCollection<Automation>('automations', reportError('automations'))
+  const conversationsState = useSupabaseCollection<Conversation>('conversations', reportError('conversations'))
+
+  const { value: profile, setValue: setProfile } = profileState
+  const { value: agentSettings, setValue: setAgentSettings } = agentSettingsState
+  const { data: leads, setData: setLeads } = leadsState
+  const { data: deals, setData: setDeals } = dealsState
+  const { data: appointments, setData: setAppointments } = appointmentsState
+  const { data: projects, setData: setProjects } = projectsState
+  const { data: charges, setData: setCharges } = chargesState
+  const { data: activities, setData: setActivities } = activitiesState
+  const { data: notifications, setData: setNotifications } = notificationsState
+  const { data: automations, setData: setAutomations } = automationsState
+  const { data: conversations, setData: setConversations } = conversationsState
+
+  const dataState = useMemo(
+    () => ({
+      configured: isSupabaseConfigured,
+      loading:
+        profileState.loading ||
+        agentSettingsState.loading ||
+        leadsState.loading ||
+        dealsState.loading ||
+        appointmentsState.loading ||
+        projectsState.loading ||
+        chargesState.loading ||
+        activitiesState.loading ||
+        notificationsState.loading ||
+        automationsState.loading ||
+        conversationsState.loading,
+      error: Object.values(errors)[0] ?? null,
+    }),
+    [
+      profileState.loading,
+      agentSettingsState.loading,
+      leadsState.loading,
+      dealsState.loading,
+      appointmentsState.loading,
+      projectsState.loading,
+      chargesState.loading,
+      activitiesState.loading,
+      notificationsState.loading,
+      automationsState.loading,
+      conversationsState.loading,
+      errors,
+    ],
+  )
 
   const logActivity = (
     type: ActivityType,
@@ -478,6 +567,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   return (
     <AppDataContext.Provider
       value={{
+        dataState,
         profile,
         updateProfile,
         leads,

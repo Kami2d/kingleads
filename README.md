@@ -1,70 +1,117 @@
-# KingLeads — CRM Admin Panel (MVP Front-end)
+# KingLeads — CRM Admin Panel
 
-Painel administrativo premium de CRM e gestão de clientes, construído com estética **Neumorphism (Soft UI)** e toques sutis de **Liquid Glass** nos gráficos.
+Painel administrativo de CRM e gestão de clientes com estética **Neumorphism (Soft UI)** e toques sutis de **Liquid Glass** nos gráficos. O nome da marca usa a fonte **Audiowide** (bundled via `@fontsource/audiowide`).
 
-O projeto é um **MVP front-end**: todos os dados são mockados em memória (com ações de CRUD reais na sessão), sem backend ou banco de dados.
+Os dados de negócio (leads, negócios, agendamentos, projetos, cobranças, atividades, notificações, automações e conversas) são persistidos no **Supabase**, com acesso restrito por usuário. O banco começa **vazio**: não há registros de demonstração.
 
 ## Stack
 
 - **React 19** + **TypeScript** + **Vite**
+- **Supabase** (Postgres + RLS + Auth) via `@supabase/supabase-js`
 - **Tailwind CSS 3** com design tokens em CSS variables (tema claro/escuro)
-- **Framer Motion** para transições e microinterações
-- **Recharts** para gráficos
-- **Lucide React** para ícones
-- **React Router 6** com rotas lazy-loaded
+- **Framer Motion**, **Recharts**, **Lucide React**, **React Router 6**
+- **Audiowide** para a marca, **Inter Variable** para a interface
 
 ## Scripts
 
 ```bash
 npm install
-npm run dev      # servidor local em http://localhost:5173
+npm run dev      # http://localhost:5173
 npm run build    # type-check + build de produção (dist/)
 npm run preview  # serve o build de produção
 npm run lint     # oxlint
 ```
 
+## Configuração do Supabase
+
+1. Crie um projeto em [supabase.com](https://supabase.com).
+2. Em **SQL Editor**, execute [`supabase/migrations/0001_initial_schema.sql`](supabase/migrations/0001_initial_schema.sql). Ele cria as tabelas, índices, o vínculo `user_id` e as policies de RLS — sem inserir dados de exemplo.
+   - Se você já executou uma versão antiga com acesso público, execute também [`0002_harden_auth.sql`](supabase/migrations/0002_harden_auth.sql) para remover registros sem dono e aplicar o endurecimento.
+3. Em **Authentication → Providers → Email**, habilite o provedor de e-mail. Configure a confirmação de e-mail conforme sua política (se ativada, o usuário confirma o link antes de entrar).
+4. Copie `.env.example` para `.env` (o `.env` local já existe com placeholders) e preencha:
+
+   | Variável | Onde encontrar | Uso |
+   | --- | --- | --- |
+   | `VITE_SUPABASE_URL` | Project Settings → API → Project URL | Browser (segura) |
+   | `VITE_SUPABASE_ANON_KEY` | Project Settings → API → anon/public | Browser (respeita RLS) |
+   | `VITE_API_URL` | Opcional | API própria, se existir |
+   | `SUPABASE_SERVICE_ROLE_KEY` | Project Settings → API → service_role | **Somente servidor/CI — nunca no bundle** |
+   | `DATABASE_URL` | Project Settings → Database → Connection string | Migrações/CLI |
+   | `SUPABASE_PROJECT_REF` | Project Settings → Geral | Scripts de deploy |
+
+   > Variáveis com prefixo `VITE_` são embutidas no JavaScript do navegador. Por isso, **nunca** coloque a service role key com esse prefixo.
+
+5. Reinicie `npm run dev` e acesse `/cadastro` para criar a primeira conta.
+
+### Login e sessão
+
+- Rotas públicas: `/login` e `/cadastro` (e-mail + senha, mínimo de 8 caracteres com letras e números na interface).
+- Todas as demais rotas exigem sessão ativa; usuários não autenticados são redirecionados para `/login`.
+- **Nenhum dado é gravado em `localStorage` ou `sessionStorage`.** O cliente Supabase usa um storage em memória com `persistSession: false`, `detectSessionInUrl: false` e `flowType: 'implicit'`.
+- Consequência intencional: ao recarregar ou fechar a aba, o usuário precisa entrar novamente. Tokens nunca ficam disponíveis para scripts de terceiros.
+- Em **Configurações → Conta** é possível alterar a senha (`auth.updateUser`) e encerrar outras sessões (`signOut({ scope: 'others' })`).
+
+### Como os dados são salvos
+
+`AppDataContext` mantém o estado em memória e sincroniza automaticamente com o Supabase:
+
+- **Inserções/edições** → `upsert` na tabela correspondente;
+- **Exclusões** → `delete` pelo `id`;
+- **Perfil, agente e preferências** → tabela `app_settings`, com chave `(user_id, key)`;
+- Objetos aninhados (interações, notas, tarefas, mensagens) são gravados na coluna `data jsonb`.
+
+A interface é otimista: as mudanças aparecem na hora e erros de sincronização são exibidos no topo da página.
+
+### Segurança
+
+- Todas as tabelas têm `user_id uuid not null default auth.uid()` com FK para `auth.users`.
+- Cada policy usa `using (user_id = auth.uid()) with check (user_id = auth.uid())` — um usuário nunca lê ou altera registros de outro.
+- O role `anon` não possui `usage` no schema `public` nem permissões em tabelas/funções; apenas `authenticated` acessa o banco.
+- A chave de serviço (`SUPABASE_SERVICE_ROLE_KEY`) nunca recebe prefixo `VITE_` e não entra no bundle.
+- Redirecionamentos pós-login aceitam apenas caminhos internos (`/...`), evitando open redirects.
+- Mensagens de erro do Auth são traduzidas para textos genéricos, sem revelar se um e-mail está cadastrado.
+
+## Publicação
+
+O build é uma SPA estática (`dist/`). Há rewrite configurado para Vercel (`vercel.json`) e Netlify (`public/_redirects`), necessário para as rotas com React Router.
+
+```bash
+npm run build
+# publique a pasta dist/
+```
+
+Configure `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` na plataforma de hospedagem (lidas durante o build) e cadastre as URLs de site e redirect em **Authentication → URL Configuration**.
+
 ## Páginas
 
 | Rota | Página | Destaques |
 | --- | --- | --- |
-| `/` | Dashboard | KPIs com sparklines, aquisição, conversão, origens, funil, atividades e próximos agendamentos |
-| `/leads` | Leads | Tabela/cards, busca e filtros, drawer de detalhes, criar/editar/excluir, importar CSV e exportar |
-| `/crm` | CRM | Kanban com 7 etapas, drag & drop nativo, drawer com progresso do funil e previsão ponderada |
-| `/agendamentos` | Agendamentos | Visões mês/semana/lista, CRUD completo e vínculo opcional com lead |
-| `/projetos` | Meus Projetos | Cards/lista, filtros, drawer com tarefas, progresso e notas com autosave |
-| `/agente-ia` | Agente de IA | Visão geral, treinamento, automações e simulador de chat com respostas automáticas |
-| `/cobrancas` | Cobrar Clientes | KPIs de faturamento, tabela de cobranças, criação, detalhe e baixa de pagamento |
-| `/configuracoes` | Configurações | Abas Perfil, Aparência, Notificações, Preferências e Conta (sincronizadas na URL) |
-
-## Recursos transversais
-
-- Sidebar colapsável com tooltips e drawer no mobile
-- Header com breadcrumb, busca global (`Ctrl/⌘ + K` ou `/`), notificações, perfil e alternância de tema
-- Tema claro/escuro persistido, com transições suaves
-- Toasts, modais, drawers, skeletons e estados vazios reutilizáveis
-- Layout responsivo para desktop, tablet e mobile
-- Dados centralizados em `AppDataContext` e stubs tipados em `services/api.ts`, prontos para troca por uma API real
+| `/login` | Entrar | E-mail e senha com validação |
+| `/cadastro` | Criar conta | E-mail, senha e confirmação |
+| `/` | Dashboard | KPIs, aquisição, conversão, origens, funil, atividades e agendamentos |
+| `/leads` | Leads | Tabela/cards, filtros, drawer, CRUD e importação de CSV |
+| `/crm` | CRM | Kanban com 7 etapas, scroll horizontal, drag & drop e previsão ponderada |
+| `/agendamentos` | Agendamentos | Visões mês/semana/lista e CRUD |
+| `/projetos` | Meus Projetos | Cards/lista, tarefas, progresso e notas |
+| `/agente-ia` | Agente de IA | Visão geral, treinamento, automações e simulador de chat |
+| `/cobrancas` | Cobrar Clientes | KPIs, tabela de cobranças e baixa de pagamento |
+| `/configuracoes` | Configurações | Perfil, aparência, notificações, preferências e conta |
 
 ## Estrutura
 
 ```
 src/
   components/   # UI, layout, gráficos e blocos do dashboard
-  contexts/     # Tema, UI, toasts e store de dados da aplicação
-  data/         # Mock data e catálogos (status, opções, sidebar)
-  hooks/        # Hooks utilitários (localStorage, media query, click outside)
+  contexts/     # Tema, UI, toasts, autenticação e store sincronizado
+  data/         # Catálogos e dados de referência da interface
+  hooks/        # Hooks utilitários e sincronização com Supabase
+  lib/          # Cliente Supabase (storage em memória)
   pages/        # Páginas e subcomponentes por módulo
-  services/     # Contratos/stubs de API para integração futura
+  services/     # Acesso às tabelas do Supabase
   types/        # Tipagens compartilhadas
-  utils/        # Formatação (BRL, datas), CSV, classes e IDs
+  utils/        # Formatação, CSV, classes e IDs
+supabase/
+  migrations/   # Schema seguro (sem seed) e migração de endurecimento
 ```
 
-## Design tokens
-
-As cores e sombras ficam em `src/index.css` e são expostas ao Tailwind em `tailwind.config.js`:
-
-- Fundo/sidebar/superfícies: `#E9EDF2` (claro) · `#20242C` (escuro)
-- Texto: `#252A34` · `#F0F2F5`
-- Texto secundário: `#858D9B` · `#929BAA`
-- Accent: `#5279C7` · `#7898D4`
-- Sucesso `#5AAB86` · Perigo `#D97979` · Alerta `#D5A858`
+> Os gráficos do dashboard, a equipe exibida em "Performance" e as métricas do agente ainda usam séries de referência estáticas em `src/data/referenceData.ts`. Elas não gravam dados no banco e podem ser trocadas por consultas agregadas em uma próxima etapa.

@@ -1,10 +1,13 @@
-import { lazy } from 'react'
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { lazy, type ReactNode } from 'react'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { Crown, LoaderCircle } from 'lucide-react'
 import { ThemeProvider } from './contexts/ThemeContext'
 import { UiProvider } from './contexts/UiContext'
 import { ToastProvider } from './contexts/ToastContext'
+import { AuthProvider, useAuth } from './contexts/AuthContext'
 import { AppDataProvider } from './contexts/AppDataContext'
 import { AppShell } from './components/layout/AppShell'
+import { AuthPage } from './pages/AuthPage'
 
 const DashboardPage = lazy(() =>
   import('./pages/DashboardPage').then((module) => ({ default: module.DashboardPage })),
@@ -34,15 +37,88 @@ const NotFoundPage = lazy(() =>
   import('./pages/NotFoundPage').then((module) => ({ default: module.NotFoundPage })),
 )
 
+function FullScreenLoader() {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-[color:var(--bg)]">
+      <div className="flex flex-col items-center gap-4">
+        <span className="logo-mark">
+          <Crown size={18} strokeWidth={2.2} />
+        </span>
+        <LoaderCircle size={18} className="animate-spin text-[color:var(--accent-ink)]" />
+        <span className="brand-font text-[13px] text-ink">KingLeads</span>
+      </div>
+    </div>
+  )
+}
+
+/** Rotas públicas: quem já está autenticado não vê login/cadastro. */
+function GuestRoute({ children }: { children: ReactNode }) {
+  const { session, loading } = useAuth()
+  const location = useLocation()
+
+  if (loading) return <FullScreenLoader />
+
+  if (session) {
+    const requested = (location.state as { from?: unknown } | null)?.from
+    const target =
+      typeof requested === 'string' && requested.startsWith('/') && !requested.startsWith('//')
+        ? requested
+        : '/'
+    return <Navigate to={target} replace />
+  }
+
+  return <>{children}</>
+}
+
+/** Guarda todas as rotas do workspace. Sem sessão válida, nada é renderizado. */
+function ProtectedLayout() {
+  const { session, loading } = useAuth()
+  const location = useLocation()
+
+  if (loading) return <FullScreenLoader />
+
+  if (!session) {
+    return (
+      <Navigate
+        to="/login"
+        replace
+        state={{ from: `${location.pathname}${location.search}` }}
+      />
+    )
+  }
+
+  return (
+    <AppDataProvider key={session.user.id} user={session.user}>
+      <AppShell />
+    </AppDataProvider>
+  )
+}
+
 export default function App() {
   return (
     <ThemeProvider>
       <UiProvider>
         <ToastProvider>
-          <AppDataProvider>
+          <AuthProvider>
             <BrowserRouter>
               <Routes>
-                <Route element={<AppShell />}>
+                <Route
+                  path="/login"
+                  element={
+                    <GuestRoute>
+                      <AuthPage mode="login" />
+                    </GuestRoute>
+                  }
+                />
+                <Route
+                  path="/cadastro"
+                  element={
+                    <GuestRoute>
+                      <AuthPage mode="signup" />
+                    </GuestRoute>
+                  }
+                />
+                <Route element={<ProtectedLayout />}>
                   <Route index element={<DashboardPage />} />
                   <Route path="leads" element={<LeadsPage />} />
                   <Route path="crm" element={<CrmPage />} />
@@ -55,7 +131,7 @@ export default function App() {
                 </Route>
               </Routes>
             </BrowserRouter>
-          </AppDataProvider>
+          </AuthProvider>
         </ToastProvider>
       </UiProvider>
     </ThemeProvider>

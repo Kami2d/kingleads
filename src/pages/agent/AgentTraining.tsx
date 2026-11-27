@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 import type { AgentSettings, AgentTone } from '../../types'
 import { AGENT_TONE_OPTIONS } from '../../data/catalog'
-import { agentSettingsSeed } from '../../data/mockData'
+import { agentSettingsSeed } from '../../data/referenceData'
 import { useAppData } from '../../contexts/AppDataContext'
 import { useToast } from '../../contexts/ToastContext'
 import { Button } from '../../components/ui/Button'

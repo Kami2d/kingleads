@@ -17,31 +17,15 @@ interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | null>(null)
 
-const STORAGE_KEY = 'kingleads:theme'
-
-function getInitialTheme(): Theme {
-  try {
-    const stored = window.localStorage.getItem(STORAGE_KEY)
-    if (stored === 'light' || stored === 'dark') return stored
-  } catch {
-    // ignore
-  }
-  return 'light'
-}
-
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>(getInitialTheme)
+  // Estado apenas em memória: nada é gravado no navegador.
+  const [theme, setThemeState] = useState<Theme>('light')
   const transitionTimer = useRef<number | null>(null)
 
   useEffect(() => {
     const root = document.documentElement
     root.setAttribute('data-theme', theme)
     root.style.colorScheme = theme
-    try {
-      window.localStorage.setItem(STORAGE_KEY, theme)
-    } catch {
-      // ignore
-    }
     const meta = document.querySelector('meta[name="theme-color"]')
     meta?.setAttribute('content', theme === 'dark' ? '#20242C' : '#E9EDF2')
   }, [theme])

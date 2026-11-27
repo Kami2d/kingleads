@@ -25,7 +25,7 @@ import {
 import type { Tone } from '../../types'
 import { useAppData } from '../../contexts/AppDataContext'
 import { useToast } from '../../contexts/ToastContext'
-import { agentMetrics } from '../../data/mockData'
+import { agentMetrics } from '../../data/referenceData'
 import { Panel } from '../../components/ui/Panel'
 import { Badge } from '../../components/ui/Badge'
 import { Toggle } from '../../components/ui/Toggle'

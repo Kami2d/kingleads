@@ -20,6 +20,7 @@ import { SIDEBAR_ITEMS } from '../../data/catalog'
 import { useTheme } from '../../contexts/ThemeContext'
 import { useUi } from '../../contexts/UiContext'
 import { useAppData } from '../../contexts/AppDataContext'
+import { useAuth } from '../../contexts/AuthContext'
 import { useToast } from '../../contexts/ToastContext'
 import { Avatar } from '../ui/Avatar'
 import { IconButton } from '../ui/IconButton'
@@ -69,6 +70,7 @@ export function Header() {
   const { theme, toggleTheme } = useTheme()
   const { setMobileSidebarOpen, setCommandOpen } = useUi()
   const { profile, notifications, markAllNotificationsRead, markNotificationRead } = useAppData()
+  const { signOut } = useAuth()
   const { toast } = useToast()
 
   const pageLabel = pageLabels[location.pathname] ?? 'Dashboard'
@@ -89,7 +91,7 @@ export function Header() {
         <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5">
           <Link
             to="/"
-            className="hidden text-[11.5px] font-medium text-faint transition-colors hover:text-muted sm:block"
+            className="brand-font hidden text-[11px] text-faint transition-colors hover:text-muted sm:block"
           >
             KingLeads
           </Link>
@@ -282,11 +284,7 @@ export function Header() {
                   danger
                   onClick={() => {
                     close()
-                    toast({
-                      title: 'Sessão encerrada',
-                      description: 'Ambiente de demonstração — nenhum dado foi alterado.',
-                      tone: 'info',
-                    })
+                    void signOut()
                   }}
                 >
                   Sair da conta

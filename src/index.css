@@ -1034,6 +1034,33 @@
   .no-scrollbar::-webkit-scrollbar {
     display: none;
   }
+
+  /* Kanban board: scrollbar always visible so all stages are reachable */
+  .kanban-board {
+    scrollbar-width: thin;
+    scrollbar-color: var(--accent-border) transparent;
+  }
+
+  .kanban-board::-webkit-scrollbar {
+    height: 10px;
+  }
+
+  .kanban-board::-webkit-scrollbar-track {
+    background: var(--surface-soft);
+    border-radius: 999px;
+  }
+
+  .kanban-board::-webkit-scrollbar-thumb {
+    background: var(--accent-border);
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background-clip: content-box;
+  }
+
+  .kanban-board::-webkit-scrollbar-thumb:hover {
+    background: var(--accent-ink);
+    background-clip: content-box;
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -1134,4 +1161,13 @@
   .page-container {
     padding: 14px 14px 32px;
   }
+}
+
+/* ------------------------------------------------------------------ */
+/*  Marca                                                              */
+/* ------------------------------------------------------------------ */
+
+.brand-font {
+  font-family: 'Audiowide', 'Inter Variable', system-ui, sans-serif;
+  font-weight: 400;
 }

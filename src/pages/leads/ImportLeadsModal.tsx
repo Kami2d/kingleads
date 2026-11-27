@@ -2,7 +2,6 @@ import { useRef, useState } from 'react'
 import { CloudUpload, Download, FileSpreadsheet, Upload } from 'lucide-react'
 import type { LeadOrigin, LeadStatus } from '../../types'
 import { LEAD_ORIGIN_META, LEAD_ORIGIN_OPTIONS, LEAD_STATUS_META } from '../../data/catalog'
-import { importedLeadsSeed } from '../../data/mockData'
 import { useAppData, type NewLeadInput } from '../../contexts/AppDataContext'
 import { useToast } from '../../contexts/ToastContext'
 import { Modal } from '../../components/ui/Modal'
@@ -131,11 +130,6 @@ export function ImportLeadsModal({ open, onClose }: ImportLeadsModalProps) {
     reader.readAsText(file)
   }
 
-  const useDemo = () => {
-    setFileName('lista-exemplo.csv')
-    setRows(importedLeadsSeed.map((lead) => ({ ...lead, owner: lead.owner || profile.name })))
-  }
-
   const confirmImport = () => {
     if (rows.length === 0) return
     addLeads(
@@ -158,7 +152,7 @@ export function ImportLeadsModal({ open, onClose }: ImportLeadsModalProps) {
       open={open}
       onClose={close}
       title="Importar leads"
-      description="Envie um arquivo CSV ou use a lista de exemplo para testar o fluxo."
+      description="Envie um arquivo CSV para adicionar leads ao seu banco de dados."
       size="lg"
       footer={
         <>
@@ -248,13 +242,6 @@ export function ImportLeadsModal({ open, onClose }: ImportLeadsModalProps) {
           >
             <Download size={12} />
             Baixar modelo CSV
-          </button>
-          <button
-            type="button"
-            onClick={useDemo}
-            className="text-[10.5px] font-semibold text-[color:var(--accent-ink)] transition-opacity hover:opacity-75"
-          >
-            Usar lista de exemplo
           </button>
         </div>
 

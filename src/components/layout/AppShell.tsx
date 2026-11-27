@@ -1,11 +1,13 @@
 import { Suspense, useEffect } from 'react'
 import { useLocation, useOutlet } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
+import { AlertTriangle, Database } from 'lucide-react'
 import { Sidebar } from './Sidebar'
 import { Header } from './Header'
 import { CommandPalette } from './CommandPalette'
 import { Skeleton } from '../ui/Skeleton'
 import { useUi } from '../../contexts/UiContext'
+import { useAppData } from '../../contexts/AppDataContext'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 
 function PageSkeleton() {
@@ -47,6 +49,7 @@ export function AppShell() {
   const collapsed = isDesktop && sidebarCollapsed
   const location = useLocation()
   const outlet = useOutlet()
+  const { dataState } = useAppData()
 
   useEffect(() => {
     setMobileSidebarOpen(false)
@@ -85,6 +88,24 @@ export function AppShell() {
               transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
               className="page-container"
             >
+              {!dataState.configured ? (
+                <div className="mb-4 flex flex-wrap items-center gap-2 rounded-[11px] border border-[color:var(--line-strong)] bg-[color:var(--warning-soft)] px-3.5 py-2.5 text-[10.5px] text-ink">
+                  <Database size={14} className="flex-none text-[color:var(--warning-ink)]" />
+                  <span>
+                    Supabase não configurado. Preencha <strong>VITE_SUPABASE_URL</strong> e{' '}
+                    <strong>VITE_SUPABASE_ANON_KEY</strong> no arquivo <code>.env</code> para salvar
+                    os dados na nuvem.
+                  </span>
+                </div>
+              ) : null}
+              {dataState.error ? (
+                <div className="mb-4 flex flex-wrap items-center gap-2 rounded-[11px] border border-[color:var(--line-strong)] bg-[color:var(--danger-soft)] px-3.5 py-2.5 text-[10.5px] text-ink">
+                  <AlertTriangle size={14} className="flex-none text-[color:var(--danger-ink)]" />
+                  <span>
+                    <strong>Falha ao sincronizar:</strong> {dataState.error}
+                  </span>
+                </div>
+              ) : null}
               <Suspense fallback={<PageSkeleton />}>{outlet}</Suspense>
             </motion.div>
           </AnimatePresence>

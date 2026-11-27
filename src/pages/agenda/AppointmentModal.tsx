@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Appointment, AppointmentType } from '../../types'
 import { APPOINTMENT_TYPE_META, APPOINTMENT_TYPES } from '../../data/catalog'
-import { owners } from '../../data/mockData'
+import { owners } from '../../data/referenceData'
 import { appointmentISO, useAppData } from '../../contexts/AppDataContext'
 import { useToast } from '../../contexts/ToastContext'
 import { Modal } from '../../components/ui/Modal'

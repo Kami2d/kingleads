@@ -11,7 +11,7 @@ import {
 } from 'lucide-react'
 import type { PeriodKey } from '../types'
 import { PERIOD_OPTIONS } from '../data/catalog'
-import { dashboardData } from '../data/mockData'
+import { dashboardData } from '../data/referenceData'
 import { useAppData } from '../contexts/AppDataContext'
 import { useMountedLoading } from '../hooks/useMountedLoading'
 import { useToast } from '../contexts/ToastContext'

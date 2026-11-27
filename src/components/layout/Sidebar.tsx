@@ -59,7 +59,7 @@ export function Sidebar({
             </span>
             {!collapsed ? (
               <span className="min-w-0">
-                <span className="block truncate text-[15.5px] font-semibold leading-none tracking-[-0.035em] text-ink">
+                <span className="brand-font block truncate text-[14px] leading-none text-ink">
                   King<span className="text-[color:var(--accent-ink)]">Leads</span>
                 </span>
                 <span className="mt-1.5 block text-[8.5px] font-semibold uppercase tracking-[0.19em] text-faint">

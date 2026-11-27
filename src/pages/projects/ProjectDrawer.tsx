@@ -12,7 +12,7 @@ import {
 } from 'lucide-react'
 import type { Project } from '../../types'
 import { PROJECT_STATUS_META } from '../../data/catalog'
-import { owners } from '../../data/mockData'
+import { owners } from '../../data/referenceData'
 import { useAppData } from '../../contexts/AppDataContext'
 import { useToast } from '../../contexts/ToastContext'
 import { Drawer } from '../../components/ui/Drawer'

@@ -11,7 +11,6 @@ import {
   Download,
   FolderKanban,
   Globe,
-  KeyRound,
   Laptop,
   Languages,
   LockKeyhole,
@@ -27,7 +26,6 @@ import {
   Settings2,
   ShieldCheck,
   SlidersHorizontal,
-  Smartphone,
   Sparkles,
   Sun,
   Trash,
@@ -40,7 +38,7 @@ import { useAppData } from '../contexts/AppDataContext'
 import { useTheme } from '../contexts/ThemeContext'
 import { useUi } from '../contexts/UiContext'
 import { useToast } from '../contexts/ToastContext'
-import { useLocalStorage } from '../hooks/useLocalStorage'
+import { useAuth } from '../contexts/AuthContext'
 import { PageHeader } from '../components/ui/PageHeader'
 import { Button } from '../components/ui/Button'
 import { Badge } from '../components/ui/Badge'
@@ -167,42 +165,6 @@ const notificationRows: Array<{
   },
 ]
 
-interface SessionItem {
-  id: string
-  device: string
-  location: string
-  lastActive: string
-  current: boolean
-  icon: typeof Monitor
-}
-
-const initialSessions: SessionItem[] = [
-  {
-    id: 'sess_1',
-    device: 'Chrome · Windows 11',
-    location: 'São Paulo, BR',
-    lastActive: 'Agora',
-    current: true,
-    icon: Laptop,
-  },
-  {
-    id: 'sess_2',
-    device: 'Safari · iPhone 15',
-    location: 'São Paulo, BR',
-    lastActive: 'há 2 horas',
-    current: false,
-    icon: Smartphone,
-  },
-  {
-    id: 'sess_3',
-    device: 'Edge · Windows 11',
-    location: 'Campinas, BR',
-    lastActive: 'ontem às 18:42',
-    current: false,
-    icon: Monitor,
-  },
-]
-
 function ThemePreview({ mode }: { mode: 'light' | 'dark' }) {
   const light = mode === 'light'
   return (
@@ -273,6 +235,7 @@ export function SettingsPage() {
   const { theme, setTheme } = useTheme()
   const { reduceMotion, setReduceMotion, sidebarCollapsed, setSidebarCollapsed } = useUi()
   const { toast } = useToast()
+  const { user, updatePassword, signOutOtherSessions, signOut } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
 
   const rawTab = searchParams.get('tab') as SettingsTab | null
@@ -320,14 +283,12 @@ export function SettingsPage() {
   }
 
   /* Appearance ---------------------------------------------------- */
-  const [animations, setAnimations] = useLocalStorage('kingleads:animations', true)
-  const [compact, setCompact] = useLocalStorage('kingleads:compact', false)
+  // Preferências ficam apenas em memória — nenhum dado é gravado no navegador.
+  const [animations, setAnimations] = useState(true)
+  const [compact, setCompact] = useState(false)
 
   /* Notifications ------------------------------------------------- */
-  const [notifications, setNotifications] = useLocalStorage<NotificationPrefs>(
-    'kingleads:notification-prefs',
-    defaultNotifications,
-  )
+  const [notifications, setNotifications] = useState<NotificationPrefs>(defaultNotifications)
 
   const patchNotifications = <K extends keyof NotificationPrefs>(
     key: K,
@@ -335,10 +296,7 @@ export function SettingsPage() {
   ) => setNotifications((current) => ({ ...current, [key]: value }))
 
   /* Preferences --------------------------------------------------- */
-  const [prefs, setPrefs] = useLocalStorage<AppPrefs>(
-    'kingleads:preferences',
-    defaultPreferences,
-  )
+  const [prefs, setPrefs] = useState<AppPrefs>(defaultPreferences)
 
   const patchPrefs = <K extends keyof AppPrefs>(key: K, value: AppPrefs[K]) =>
     setPrefs((current) => ({ ...current, [key]: value }))
@@ -371,16 +329,19 @@ export function SettingsPage() {
   }
 
   /* Account ------------------------------------------------------- */
-  const [twoFactor, setTwoFactor] = useLocalStorage('kingleads:two-factor', false)
-  const [sessions, setSessions] = useState<SessionItem[]>(initialSessions)
   const [passwordOpen, setPasswordOpen] = useState(false)
-  const [passwordForm, setPasswordForm] = useState({ current: '', next: '', confirm: '' })
+  const [passwordForm, setPasswordForm] = useState({ next: '', confirm: '' })
   const [passwordError, setPasswordError] = useState<string | null>(null)
+  const [passwordBusy, setPasswordBusy] = useState(false)
   const [confirmKind, setConfirmKind] = useState<'conta' | 'plano' | 'sessoes' | null>(null)
 
-  const savePassword = () => {
+  const savePassword = async () => {
     if (passwordForm.next.length < 8) {
       setPasswordError('A nova senha deve ter pelo menos 8 caracteres.')
+      return
+    }
+    if (!/(?=.*[A-Za-z])(?=.*\d)/.test(passwordForm.next)) {
+      setPasswordError('Use pelo menos uma letra e um número.')
       return
     }
     if (passwordForm.next !== passwordForm.confirm) {
@@ -388,11 +349,18 @@ export function SettingsPage() {
       return
     }
     setPasswordError(null)
+    setPasswordBusy(true)
+    const result = await updatePassword(passwordForm.next)
+    setPasswordBusy(false)
+    if (result.error) {
+      setPasswordError(result.error)
+      return
+    }
     setPasswordOpen(false)
-    setPasswordForm({ current: '', next: '', confirm: '' })
+    setPasswordForm({ next: '', confirm: '' })
     toast({
       title: 'Senha alterada',
-      description: 'Use a nova senha no próximo acesso.',
+      description: 'Sua nova senha já está ativa.',
       tone: 'success',
     })
   }
@@ -1220,7 +1188,7 @@ export function SettingsPage() {
                       <div className="min-w-0 flex-1">
                         <p className="text-[11.5px] font-semibold text-ink">Senha</p>
                         <p className="mt-0.5 text-[9.5px] text-muted">
-                          Última alteração há 42 dias
+                          Gerenciada com segurança pelo Supabase Auth.
                         </p>
                       </div>
                       <Button size="sm" variant="soft" onClick={() => setPasswordOpen(true)}>
@@ -1230,35 +1198,17 @@ export function SettingsPage() {
 
                     <div className="flex items-center gap-3 py-3">
                       <span className="grid h-8 w-8 flex-none place-items-center rounded-[8px] bg-[color:var(--bg)] text-[color:var(--text-2)] shadow-[var(--shadow-in-sm)]">
-                        <KeyRound size={14} />
+                        <ShieldCheck size={14} />
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="flex items-center gap-1.5 text-[11.5px] font-semibold text-ink">
+                        <p className="text-[11.5px] font-semibold text-ink">
                           Verificação em duas etapas
-                          {twoFactor ? (
-                            <Badge tone="success" dot>
-                              Ativa
-                            </Badge>
-                          ) : null}
                         </p>
                         <p className="mt-0.5 text-[9.5px] text-muted">
-                          Código adicional enviado ao seu celular.
+                          Pode ser ativada no painel de segurança do Supabase.
                         </p>
                       </div>
-                      <Toggle
-                        checked={twoFactor}
-                        onChange={(checked) => {
-                          setTwoFactor(checked)
-                          toast({
-                            title: checked ? '2FA ativada' : '2FA desativada',
-                            description: checked
-                              ? 'Guarde os códigos de recuperação em local seguro.'
-                              : 'Sua conta ficará protegida apenas pela senha.',
-                            tone: checked ? 'success' : 'info',
-                          })
-                        }}
-                        label="Verificação em duas etapas"
-                      />
+                      <Badge tone="neutral">Externa</Badge>
                     </div>
 
                     <div className="py-3 last:pb-0">
@@ -1266,63 +1216,35 @@ export function SettingsPage() {
                         <div>
                           <p className="text-[11.5px] font-semibold text-ink">Sessões ativas</p>
                           <p className="mt-0.5 text-[9.5px] text-muted">
-                            {sessions.length} dispositivos conectados
+                            Conectado como {user?.email ?? 'usuário autenticado'}
                           </p>
                         </div>
-                        {sessions.length > 1 ? (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => setConfirmKind('sessoes')}
-                          >
-                            <LogOut size={12} />
-                            Encerrar outras
-                          </Button>
-                        ) : null}
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setConfirmKind('sessoes')}
+                        >
+                          <LogOut size={12} />
+                          Encerrar outras
+                        </Button>
                       </div>
                       <div className="mt-2 space-y-2">
-                        {sessions.map((session) => (
-                          <div
-                            key={session.id}
-                            className="flex items-center gap-2.5 rounded-[9px] bg-[color:var(--surface-soft)] px-3 py-2"
-                          >
-                            <span className="grid h-7 w-7 flex-none place-items-center rounded-[7px] bg-[color:var(--bg)] text-[color:var(--text-2)] shadow-[var(--shadow-in-sm)]">
-                              <session.icon size={13} />
-                            </span>
-                            <div className="min-w-0 flex-1">
-                              <p className="flex items-center gap-1.5 text-[10px] font-semibold text-ink">
-                                {session.device}
-                                {session.current ? (
-                                  <span className="rounded-[4px] bg-[color:var(--success-soft)] px-1 text-[7.5px] font-bold uppercase tracking-wide text-[color:var(--success-ink)]">
-                                    atual
-                                  </span>
-                                ) : null}
-                              </p>
-                              <p className="truncate text-[8.5px] text-muted">
-                                {session.location} · {session.lastActive}
-                              </p>
-                            </div>
-                            {!session.current ? (
-                              <button
-                                type="button"
-                                aria-label={`Encerrar sessão ${session.device}`}
-                                onClick={() => {
-                                  setSessions((current) =>
-                                    current.filter((item) => item.id !== session.id),
-                                  )
-                                  toast({
-                                    title: 'Sessão encerrada',
-                                    description: session.device,
-                                    tone: 'success',
-                                  })
-                                }}
-                                className="text-[9px] font-semibold text-[color:var(--danger-ink)] hover:opacity-75"
-                              >
-                                Encerrar
-                              </button>
-                            ) : null}
+                        <div className="flex items-center gap-2.5 rounded-[9px] bg-[color:var(--surface-soft)] px-3 py-2">
+                          <span className="grid h-7 w-7 flex-none place-items-center rounded-[7px] bg-[color:var(--bg)] text-[color:var(--text-2)] shadow-[var(--shadow-in-sm)]">
+                            <Laptop size={13} />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p className="flex items-center gap-1.5 text-[10px] font-semibold text-ink">
+                              Neste navegador
+                              <span className="rounded-[4px] bg-[color:var(--success-soft)] px-1 text-[7.5px] font-bold uppercase tracking-wide text-[color:var(--success-ink)]">
+                                atual
+                              </span>
+                            </p>
+                            <p className="truncate text-[8.5px] text-muted">
+                              Sessão em memória · nenhum token gravado no dispositivo
+                            </p>
                           </div>
-                        ))}
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -1334,16 +1256,16 @@ export function SettingsPage() {
                     Zona de risco
                   </h2>
                   <p className="mt-1 text-[10.5px] leading-relaxed text-muted">
-                    Estas ações são permanentes e afetam todos os usuários do workspace. Tenha
-                    certeza antes de continuar.
+                    Encerre o acesso a este dispositivo. A exclusão definitiva da conta deve ser
+                    feita pelo administrador do sistema.
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <Button size="sm" variant="soft" onClick={() => setConfirmKind('plano')}>
                       Cancelar assinatura
                     </Button>
                     <Button size="sm" variant="danger" onClick={() => setConfirmKind('conta')}>
-                      <Trash size={12} />
-                      Excluir conta
+                      <LogOut size={12} />
+                      Sair da conta
                     </Button>
                   </div>
                 </section>
@@ -1373,23 +1295,13 @@ export function SettingsPage() {
             >
               Cancelar
             </Button>
-            <Button variant="accent" onClick={savePassword}>
+            <Button variant="accent" onClick={savePassword} loading={passwordBusy}>
               Salvar senha
             </Button>
           </>
         }
       >
         <div className="space-y-3">
-          <Input
-            label="Senha atual"
-            type="password"
-            value={passwordForm.current}
-            onChange={(event) => {
-              setPasswordForm((current) => ({ ...current, current: event.target.value }))
-              setPasswordError(null)
-            }}
-            placeholder="••••••••"
-          />
           <Input
             label="Nova senha"
             type="password"
@@ -1425,13 +1337,18 @@ export function SettingsPage() {
         confirmLabel="Encerrar sessões"
         onClose={() => setConfirmKind(null)}
         onConfirm={() => {
-          setSessions((current) => current.filter((session) => session.current))
-          toast({
-            title: 'Sessões encerradas',
-            description: 'Somente este dispositivo permanece conectado.',
-            tone: 'success',
+          void signOutOtherSessions().then((result) => {
+            toast(
+              result.error
+                ? { title: 'Não foi possível encerrar', description: result.error, tone: 'error' }
+                : {
+                    title: 'Sessões encerradas',
+                    description: 'Somente este dispositivo permanece conectado.',
+                    tone: 'success',
+                  },
+            )
+            setConfirmKind(null)
           })
-          setConfirmKind(null)
         }}
       />
 
@@ -1453,17 +1370,13 @@ export function SettingsPage() {
 
       <ConfirmDialog
         open={confirmKind === 'conta'}
-        title="Excluir conta"
-        description="Esta ação remove permanentemente todos os leads, negócios, projetos e cobranças. Não é possível desfazer."
-        confirmLabel="Excluir permanentemente"
+        title="Sair da conta"
+        description="Você será desconectado deste navegador. Seus dados permanecem salvos com segurança no Supabase."
+        confirmLabel="Sair da conta"
         onClose={() => setConfirmKind(null)}
         onConfirm={() => {
-          toast({
-            title: 'Exclusão solicitada',
-            description: 'Ambiente de demonstração — nenhum dado real foi removido.',
-            tone: 'info',
-          })
           setConfirmKind(null)
+          void signOut()
         }}
       />
     </div>
