@@ -32,18 +32,18 @@ const CURRENT_YEAR = new Date().getFullYear()
 const highlights = [
   {
     icon: Sparkles,
-    title: 'Pipeline completo',
-    description: 'Leads, negócios, projetos e cobranças no mesmo lugar.',
+    title: 'Do briefing à entrega',
+    description: 'Clientes, tarefas, revisões e prazos com o progresso sempre visível.',
   },
   {
     icon: Zap,
-    title: 'Agente de IA',
-    description: 'Qualificação automática e conversas prontas para converter.',
+    title: 'Comercial sem planilhas',
+    description: 'Leads, propostas e negócios do primeiro contato ao fechamento.',
   },
   {
     icon: ShieldCheck,
-    title: 'Seus dados, separados',
-    description: 'Cada conta acessa somente o seu próprio workspace.',
+    title: 'Um espaço só seu',
+    description: 'Cada conta organiza seus próprios clientes com dados protegidos.',
   },
 ]
 
@@ -139,13 +139,17 @@ export function AuthPage({ mode }: AuthPageProps) {
         </div>
 
         <div className="relative max-w-[430px]">
+          <p className="mb-3 text-[9px] font-semibold uppercase tracking-[0.18em] text-[color:var(--accent-ink)]">
+            Feito para designers, devs e estúdios de tecnologia
+          </p>
           <h1 className="text-[34px] font-semibold leading-[1.18] tracking-[-0.045em] text-ink">
-            Seu comercial, <span className="text-[color:var(--accent-ink)]">mais inteligente</span> e
-            organizado.
+            Seus clientes e projetos,{' '}
+            <span className="text-[color:var(--accent-ink)]">do briefing à entrega.</span>
           </h1>
           <p className="mt-4 text-[13px] leading-relaxed text-muted">
-            Transforme cada interação em oportunidade com um workspace que reúne leads, negócios,
-            agenda, projetos e cobranças.
+            O KingLeads reúne design, desenvolvimento e serviços de tecnologia em um só lugar.
+            Organize clientes, projetos, agenda, propostas e cobranças sem perder o foco no que
+            você faz de melhor: criar.
           </p>
 
           <div className="mt-9 space-y-3">
@@ -211,8 +215,8 @@ export function AuthPage({ mode }: AuthPageProps) {
               </h2>
               <p className="mt-1.5 text-[11.5px] text-muted">
                 {isSignup
-                  ? 'Comece com seu workspace vazio e seguro.'
-                  : 'Entre com seu e-mail e senha para continuar.'}
+                  ? 'Crie sua conta e comece a organizar seus projetos hoje.'
+                  : 'Entre para continuar no comando dos seus clientes e projetos.'}
               </p>
 
               <form className="mt-6 space-y-4" onSubmit={submit}>
@@ -303,7 +307,7 @@ export function AuthPage({ mode }: AuthPageProps) {
 
           <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-[9.5px] text-faint">
             <Mail size={11} />
-            <span>Seus dados ficam isolados por conta e protegidos por RLS.</span>
+            <span>Cada conta tem seu próprio workspace, com dados protegidos individualmente.</span>
           </p>
         </div>
       </main>
