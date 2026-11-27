@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from '@/lib/next-router-compat'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   ArrowDown,

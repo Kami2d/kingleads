@@ -1,4 +1,4 @@
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from '@/lib/next-router-compat'
 import { motion } from 'framer-motion'
 import { ArrowLeft, Compass, SearchX } from 'lucide-react'
 import { Button } from '../components/ui/Button'

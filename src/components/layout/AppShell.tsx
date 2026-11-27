@@ -1,5 +1,5 @@
-import { Suspense, useEffect } from 'react'
-import { useLocation, useOutlet } from 'react-router-dom'
+import { Suspense, useEffect, type ReactNode } from 'react'
+import { useLocation } from '@/lib/next-router-compat'
 import { AnimatePresence, motion } from 'framer-motion'
 import { AlertTriangle, Database } from 'lucide-react'
 import { Sidebar } from './Sidebar'
@@ -38,7 +38,7 @@ function PageSkeleton() {
   )
 }
 
-export function AppShell() {
+export function AppShell({ children }: { children: ReactNode }) {
   const {
     sidebarCollapsed,
     toggleSidebar,
@@ -48,7 +48,6 @@ export function AppShell() {
   const isDesktop = useMediaQuery('(min-width: 1024px)')
   const collapsed = isDesktop && sidebarCollapsed
   const location = useLocation()
-  const outlet = useOutlet()
   const { dataState } = useAppData()
 
   useEffect(() => {
@@ -92,9 +91,10 @@ export function AppShell() {
                 <div className="mb-4 flex flex-wrap items-center gap-2 rounded-[11px] border border-[color:var(--line-strong)] bg-[color:var(--warning-soft)] px-3.5 py-2.5 text-[10.5px] text-ink">
                   <Database size={14} className="flex-none text-[color:var(--warning-ink)]" />
                   <span>
-                    Supabase não configurado. Preencha <strong>VITE_SUPABASE_URL</strong> e{' '}
-                    <strong>VITE_SUPABASE_ANON_KEY</strong> no arquivo <code>.env</code> para salvar
-                    os dados na nuvem.
+                    Supabase não configurado. Preencha{' '}
+                    <strong>NEXT_PUBLIC_SUPABASE_URL</strong> e{' '}
+                    <strong>NEXT_PUBLIC_SUPABASE_ANON_KEY</strong> no arquivo <code>.env</code> para
+                    salvar os dados na nuvem.
                   </span>
                 </div>
               ) : null}
@@ -106,7 +106,7 @@ export function AppShell() {
                   </span>
                 </div>
               ) : null}
-              <Suspense fallback={<PageSkeleton />}>{outlet}</Suspense>
+              <Suspense fallback={<PageSkeleton />}>{children}</Suspense>
             </motion.div>
           </AnimatePresence>
         </main>

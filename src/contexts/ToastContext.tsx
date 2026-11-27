@@ -47,7 +47,10 @@ function ToastIcon({ tone }: { tone: ToastTone }) {
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([])
+  const [mounted, setMounted] = useState(false)
   const timers = useRef(new Map<string, number>())
+
+  useEffect(() => setMounted(true), [])
 
   const dismiss = useCallback((id: string) => {
     const timer = timers.current.get(id)
@@ -80,7 +83,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={{ toast, dismiss }}>
       {children}
-      {createPortal(
+      {mounted
+        ? createPortal(
         <div
           aria-live="polite"
           className="pointer-events-none fixed bottom-5 right-5 z-[130] flex w-[calc(100%-2rem)] max-w-[380px] flex-col gap-2.5 sm:bottom-6 sm:right-6"
@@ -137,7 +141,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           </AnimatePresence>
         </div>,
         document.body,
-      )}
+        )
+        : null}
     </ToastContext.Provider>
   )
 }

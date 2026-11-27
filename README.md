@@ -6,19 +6,19 @@ Os dados de negócio (leads, negócios, agendamentos, projetos, cobranças, ativ
 
 ## Stack
 
-- **React 19** + **TypeScript** + **Vite**
+- **Next.js 16** (App Router) + **React 19** + **TypeScript**
 - **Supabase** (Postgres + RLS + Auth) via `@supabase/supabase-js`
 - **Tailwind CSS 3** com design tokens em CSS variables (tema claro/escuro)
-- **Framer Motion**, **Recharts**, **Lucide React**, **React Router 6**
+- **Framer Motion**, **Recharts**, **Lucide React**
 - **Audiowide** para a marca, **Inter Variable** para a interface
 
 ## Scripts
 
 ```bash
 npm install
-npm run dev      # http://localhost:5173
-npm run build    # type-check + build de produção (dist/)
-npm run preview  # serve o build de produção
+npm run dev      # http://localhost:3000
+npm run build    # build de produção
+npm run start    # serve o build de produção
 npm run lint     # oxlint
 ```
 
@@ -28,18 +28,18 @@ npm run lint     # oxlint
 2. Em **SQL Editor**, execute [`supabase/migrations/0001_initial_schema.sql`](supabase/migrations/0001_initial_schema.sql). Ele cria as tabelas, índices, o vínculo `user_id` e as policies de RLS — sem inserir dados de exemplo.
    - Se você já executou uma versão antiga com acesso público, execute também [`0002_harden_auth.sql`](supabase/migrations/0002_harden_auth.sql) para remover registros sem dono e aplicar o endurecimento.
 3. Em **Authentication → Providers → Email**, habilite o provedor de e-mail. Configure a confirmação de e-mail conforme sua política (se ativada, o usuário confirma o link antes de entrar).
-4. Copie `.env.example` para `.env` (o `.env` local já existe com placeholders) e preencha:
+4. Copie `.env.example` para `.env` (se ainda não existir) e preencha com os dados reais — placeholders como `SEU-PROJETO` e `SUA_ANON_KEY_AQUI` são ignorados pelo app:
 
    | Variável | Onde encontrar | Uso |
    | --- | --- | --- |
-   | `VITE_SUPABASE_URL` | Project Settings → API → Project URL | Browser (segura) |
-   | `VITE_SUPABASE_ANON_KEY` | Project Settings → API → anon/public | Browser (respeita RLS) |
-   | `VITE_API_URL` | Opcional | API própria, se existir |
+   | `NEXT_PUBLIC_SUPABASE_URL` | Project Settings → API → Project URL | Browser (segura) |
+   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Project Settings → API → anon/public | Browser (respeita RLS) |
+   | `NEXT_PUBLIC_API_URL` | Opcional | API própria, se existir |
    | `SUPABASE_SERVICE_ROLE_KEY` | Project Settings → API → service_role | **Somente servidor/CI — nunca no bundle** |
    | `DATABASE_URL` | Project Settings → Database → Connection string | Migrações/CLI |
    | `SUPABASE_PROJECT_REF` | Project Settings → Geral | Scripts de deploy |
 
-   > Variáveis com prefixo `VITE_` são embutidas no JavaScript do navegador. Por isso, **nunca** coloque a service role key com esse prefixo. Use exatamente `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` — o Vite não expõe variáveis sem esse prefixo ao código do navegador.
+   > Variáveis com prefixo `NEXT_PUBLIC_*` são embutidas no JavaScript do navegador. Apenas URL, chave anon e API URL usam esse prefixo — **nunca** dê prefixo público à service role key, ao JWT secret ou às conexões Postgres.
 
 5. Reinicie `npm run dev` e acesse `/cadastro` para criar a primeira conta.
 
@@ -73,14 +73,14 @@ A interface é otimista: as mudanças aparecem na hora e erros de sincronizaçã
 
 ## Publicação
 
-O build é uma SPA estática (`dist/`). Há rewrite configurado para Vercel (`vercel.json`) e Netlify (`public/_redirects`), necessário para as rotas com React Router.
+O projeto é um app Next.js (App Router): `app/` contém as rotas e `src/views/` os componentes de página reaproveitados. A Vercel detecta o framework automaticamente — não é necessário rewrite de SPA.
 
 ```bash
 npm run build
-# publique a pasta dist/
+npm run start
 ```
 
-Configure `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` na plataforma de hospedagem (lidas durante o build) e cadastre as URLs de site e redirect em **Authentication → URL Configuration**.
+Configure `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_ANON_KEY` na plataforma de hospedagem (lidas durante o build) e cadastre as URLs de site e redirect em **Authentication → URL Configuration**.
 
 ## Páginas
 

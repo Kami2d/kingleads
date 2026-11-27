@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from '@/lib/next-router-compat'
 import { ArrowRight, CalendarDays, Clock, MapPin } from 'lucide-react'
 import type { Appointment } from '../../types'
 import { APPOINTMENT_TYPE_META } from '../../data/catalog'

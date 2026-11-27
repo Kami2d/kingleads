@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useLocation, useSearchParams } from 'react-router-dom'
+import { useLocation, useSearchParams } from '@/lib/next-router-compat'
 import {
   CalendarDays,
   CalendarPlus,

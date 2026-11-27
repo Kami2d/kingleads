@@ -52,6 +52,9 @@ export function useSupabaseCollection<T extends { id: string }>(
     }
   }, [table])
 
+  // Serializa os lotes para preservar a ordem upsert -> delete entre edições.
+  const pendingRef = useRef<Promise<void>>(Promise.resolve())
+
   useEffect(() => {
     if (loading || !isSupabaseConfigured) return
 
@@ -63,13 +66,38 @@ export function useSupabaseCollection<T extends { id: string }>(
 
     if (changed.length === 0 && removed.length === 0) return
 
+    // Guarda os valores antigos para desfazer o snapshot se a escrita falhar.
+    const previous = new Map(
+      removed.map((id) => [id, syncedRef.current.get(id)] as const),
+    )
     changed.forEach((item) => syncedRef.current.set(item.id, JSON.stringify(item)))
     removed.forEach((id) => syncedRef.current.delete(id))
 
-    Promise.all([
-      upsertRecords(table, changed),
-      ...removed.map((id) => deleteRecord(table, id)),
-    ]).catch((error) => reportRef.current?.(errorMessage(error)))
+    const batch = pendingRef.current.then(() =>
+      Promise.all([
+        upsertRecords(table, changed),
+        ...removed.map((id) => deleteRecord(table, id)),
+      ]).then(() => undefined),
+    )
+    pendingRef.current = batch.catch(() => undefined)
+
+    batch
+      .then(() => reportRef.current?.(null))
+      .catch((error) => {
+        // Sem isso, uma falha silenciosa impediria o reenvio na próxima edição.
+        changed.forEach((item) => {
+          if (syncedRef.current.get(item.id) === JSON.stringify(item)) {
+            syncedRef.current.delete(item.id)
+          }
+        })
+        removed.forEach((id) => {
+          const saved = previous.get(id)
+          if (saved !== undefined && !data.some((item) => item.id === id)) {
+            syncedRef.current.set(id, saved)
+          }
+        })
+        reportRef.current?.(errorMessage(error))
+      })
   }, [data, loading, table])
 
   return { data, setData, loading }
@@ -93,13 +121,15 @@ export function useSupabaseSetting<T>(
   useEffect(() => {
     let active = true
     fetchSetting<T>(key)
-      .then(async (stored) => {
+      .then((stored) => {
         if (!active) return
         const next = stored ?? fallback
-        if (stored === null && isSupabaseConfigured) await saveSetting(key, next)
         syncedRef.current = JSON.stringify(next)
         setValue(next)
         reportRef.current?.(null)
+        if (stored === null && isSupabaseConfigured) {
+          saveSetting(key, next).catch((error) => reportRef.current?.(errorMessage(error)))
+        }
       })
       .catch((error) => {
         if (active) reportRef.current?.(errorMessage(error))
@@ -118,8 +148,14 @@ export function useSupabaseSetting<T>(
     if (loading || !isSupabaseConfigured) return
     const serialized = JSON.stringify(value)
     if (syncedRef.current === serialized) return
+    const previous = syncedRef.current
     syncedRef.current = serialized
-    saveSetting(key, value).catch((error) => reportRef.current?.(errorMessage(error)))
+    saveSetting(key, value)
+      .then(() => reportRef.current?.(null))
+      .catch((error) => {
+        if (syncedRef.current === serialized) syncedRef.current = previous
+        reportRef.current?.(errorMessage(error))
+      })
   }, [value, loading, key])
 
   return { value, setValue, loading }

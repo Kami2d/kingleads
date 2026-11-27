@@ -22,13 +22,22 @@ function assertClient() {
   return supabase
 }
 
+/** Erros de schema/permissão quase sempre significam migration não aplicada. */
+function dbError(action: string, message: string) {
+  const needsMigration = /does not exist|permission denied|schema cache/i.test(message)
+  const hint = needsMigration
+    ? ' Execute supabase/migrations/0001_initial_schema.sql no SQL Editor do Supabase.'
+    : ''
+  return new Error(`Erro ao ${action}: ${message}${hint}`)
+}
+
 export async function fetchCollection<T>(table: Collection): Promise<T[]> {
   if (!supabase) return []
   const { data, error } = await supabase
     .from(table)
     .select('data')
     .order('created_at', { ascending: true })
-  if (error) throw new Error(`Erro ao carregar ${table}: ${error.message}`)
+  if (error) throw dbError(`carregar ${table}`, error.message)
   return (data ?? []).map((row) => row.data as T)
 }
 
@@ -37,7 +46,7 @@ export async function upsertRecord<T extends Identifiable>(table: Collection, re
   const { error } = await client
     .from(table)
     .upsert({ id: record.id, data: record }, { onConflict: 'id' })
-  if (error) throw new Error(`Erro ao salvar em ${table}: ${error.message}`)
+  if (error) throw dbError(`salvar em ${table}`, error.message)
 }
 
 export async function upsertRecords<T extends Identifiable>(table: Collection, records: T[]) {
@@ -49,13 +58,13 @@ export async function upsertRecords<T extends Identifiable>(table: Collection, r
       records.map((record) => ({ id: record.id, data: record })),
       { onConflict: 'id' },
     )
-  if (error) throw new Error(`Erro ao salvar em ${table}: ${error.message}`)
+  if (error) throw dbError(`salvar em ${table}`, error.message)
 }
 
 export async function deleteRecord(table: Collection, id: string) {
   const client = assertClient()
   const { error } = await client.from(table).delete().eq('id', id)
-  if (error) throw new Error(`Erro ao excluir de ${table}: ${error.message}`)
+  if (error) throw dbError(`excluir de ${table}`, error.message)
 }
 
 export async function fetchSetting<T>(key: SettingKey): Promise<T | null> {
@@ -65,7 +74,7 @@ export async function fetchSetting<T>(key: SettingKey): Promise<T | null> {
     .select('data')
     .eq('key', key)
     .maybeSingle()
-  if (error) throw new Error(`Erro ao carregar configuração ${key}: ${error.message}`)
+  if (error) throw dbError(`carregar configuração ${key}`, error.message)
   return data ? (data.data as T) : null
 }
 
@@ -74,5 +83,5 @@ export async function saveSetting<T>(key: SettingKey, value: T) {
   const { error } = await client
     .from('app_settings')
     .upsert({ key, data: value }, { onConflict: 'user_id,key' })
-  if (error) throw new Error(`Erro ao salvar configuração ${key}: ${error.message}`)
+  if (error) throw dbError(`salvar configuração ${key}`, error.message)
 }

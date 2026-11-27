@@ -1,4 +1,4 @@
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from '@/lib/next-router-compat'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   Bell,

@@ -1,4 +1,4 @@
-import { NavLink, useNavigate } from 'react-router-dom'
+import { NavLink, useNavigate } from '@/lib/next-router-compat'
 import {
   ChevronRight,
   Crown,

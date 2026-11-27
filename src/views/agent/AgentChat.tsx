@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from '@/lib/next-router-compat'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   ArrowLeft,
