@@ -39,7 +39,7 @@ npm run lint     # oxlint
    | `DATABASE_URL` | Project Settings → Database → Connection string | Migrações/CLI |
    | `SUPABASE_PROJECT_REF` | Project Settings → Geral | Scripts de deploy |
 
-   > Variáveis com prefixo `VITE_` são embutidas no JavaScript do navegador. Por isso, **nunca** coloque a service role key com esse prefixo.
+   > Variáveis com prefixo `VITE_` são embutidas no JavaScript do navegador. Por isso, **nunca** coloque a service role key com esse prefixo. Use exatamente `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` — o Vite não expõe variáveis sem esse prefixo ao código do navegador.
 
 5. Reinicie `npm run dev` e acesse `/cadastro` para criar a primeira conta.
 
