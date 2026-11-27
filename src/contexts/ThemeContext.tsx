@@ -17,18 +17,38 @@ interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | null>(null)
 
+const THEME_STORAGE_KEY = 'kingleads.theme'
+
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  // Estado apenas em memória: nada é gravado no navegador.
   const [theme, setThemeState] = useState<Theme>('light')
+  const [restored, setRestored] = useState(false)
   const transitionTimer = useRef<number | null>(null)
 
   useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(THEME_STORAGE_KEY)
+      if (saved === 'light' || saved === 'dark') setThemeState(saved)
+    } catch {
+      // Storage indisponível: mantém o tema claro.
+    }
+    setRestored(true)
+  }, [])
+
+  useEffect(() => {
+    if (!restored) return
+
     const root = document.documentElement
     root.setAttribute('data-theme', theme)
     root.style.colorScheme = theme
     const meta = document.querySelector('meta[name="theme-color"]')
     meta?.setAttribute('content', theme === 'dark' ? '#20242C' : '#E9EDF2')
-  }, [theme])
+
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, theme)
+    } catch {
+      // Preferência não persistida; o tema continua aplicado nesta aba.
+    }
+  }, [theme, restored])
 
   useEffect(
     () => () => {

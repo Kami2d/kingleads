@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from '@/lib/next-router-compat'
 import {
   ArrowRight,
@@ -14,7 +14,9 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { useTheme } from '../contexts/ThemeContext'
+import { isSessionPersistent, setSessionPersistence } from '../lib/supabase'
 import { Button } from '../components/ui/Button'
+import { Checkbox } from '../components/ui/Checkbox'
 import { Input } from '../components/ui/Field'
 
 interface AuthPageProps {
@@ -62,6 +64,11 @@ export function AuthPage({ mode }: AuthPageProps) {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [confirmationSent, setConfirmationSent] = useState(false)
+  const [remember, setRemember] = useState(true)
+
+  useEffect(() => {
+    setRemember(isSessionPersistent())
+  }, [])
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -84,6 +91,7 @@ export function AuthPage({ mode }: AuthPageProps) {
       return
     }
 
+    setSessionPersistence(remember)
     setBusy(true)
     if (isSignup) {
       const result = await signUp(email, password)
@@ -263,6 +271,15 @@ export function AuthPage({ mode }: AuthPageProps) {
                   />
                 ) : null}
 
+                {!isSignup ? (
+                  <Checkbox
+                    checked={remember}
+                    onChange={setRemember}
+                    label="Lembrar de mim neste navegador"
+                    labelClassName="text-[11px]"
+                  />
+                ) : null}
+
                 {error ? (
                   <p
                     role="alert"
@@ -288,8 +305,9 @@ export function AuthPage({ mode }: AuthPageProps) {
               <div className="mt-6 flex items-start gap-2 border-t border-[color:var(--line)] pt-5 text-[9.5px] leading-relaxed text-faint">
                 <LockKeyhole size={12} className="mt-0.5 flex-none" />
                 <span>
-                  Sua sessão existe apenas nesta aba do navegador. Ao fechá-la, será necessário
-                  entrar novamente — nenhum token é gravado no dispositivo.
+                  Com “Lembrar de mim”, você entra automaticamente ao reabrir o navegador; sem
+                  essa opção, a sessão dura até ele ser fechado. Evite lembrar em computadores
+                  compartilhados.
                 </span>
               </div>
             </div>

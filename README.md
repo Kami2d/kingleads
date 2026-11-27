@@ -48,8 +48,9 @@ npm run lint     # oxlint
 
 - Rotas públicas: `/login` e `/cadastro` (e-mail + senha, mínimo de 8 caracteres com letras e números na interface).
 - Todas as demais rotas exigem sessão ativa; usuários não autenticados são redirecionados para `/login`.
-- **Nenhum dado é gravado em `localStorage` ou `sessionStorage`.** O cliente Supabase usa um storage em memória com `persistSession: false`, `detectSessionInUrl: false` e `flowType: 'implicit'`.
-- Consequência intencional: ao recarregar ou fechar a aba, o usuário precisa entrar novamente. Tokens nunca ficam disponíveis para scripts de terceiros.
+- Com **Lembrar de mim** marcado, os tokens do Supabase ficam em `localStorage` e a sessão é restaurada ao reabrir o navegador. Sem essa opção, eles ficam em `sessionStorage` e a sessão termina quando o navegador é fechado.
+- O cliente usa `persistSession: true`, `detectSessionInUrl: false` e `flowType: 'implicit'`. Evite “Lembrar de mim” em computadores compartilhados.
+- O tema claro/escuro é salvo em `localStorage` na chave `kingleads.theme` e aplicado antes da primeira pintura.
 - Em **Configurações → Conta** é possível alterar a senha (`auth.updateUser`) e encerrar outras sessões (`signOut({ scope: 'others' })`).
 
 ### Como os dados são salvos
@@ -106,7 +107,7 @@ src/
   contexts/     # Tema, UI, toasts, autenticação e store sincronizado
   data/         # Catálogos e dados de referência da interface
   hooks/        # Hooks utilitários e sincronização com Supabase
-  lib/          # Cliente Supabase (storage em memória)
+  lib/          # Cliente Supabase (sessão persistente opcional)
   pages/        # Páginas e subcomponentes por módulo
   services/     # Acesso às tabelas do Supabase
   types/        # Tipagens compartilhadas
