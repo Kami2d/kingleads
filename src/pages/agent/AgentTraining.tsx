@@ -1,0 +1,508 @@
+import { useMemo, useState } from 'react'
+import { motion } from 'framer-motion'
+import {
+  ArrowUpRight,
+  BadgeCheck,
+  Bot,
+  CircleCheck,
+  Clock3,
+  Info,
+  RotateCcw,
+  Save,
+  ShieldCheck,
+  Sparkles,
+} from 'lucide-react'
+import type { AgentSettings, AgentTone } from '../../types'
+import { AGENT_TONE_OPTIONS } from '../../data/catalog'
+import { agentSettingsSeed } from '../../data/mockData'
+import { useAppData } from '../../contexts/AppDataContext'
+import { useToast } from '../../contexts/ToastContext'
+import { Button } from '../../components/ui/Button'
+import { Badge } from '../../components/ui/Badge'
+import { Input, Textarea } from '../../components/ui/Field'
+import { Toggle } from '../../components/ui/Toggle'
+import { Progress } from '../../components/ui/Progress'
+import { BrandIcon } from '../../components/ui/BrandIcon'
+import { cn } from '../../utils/cn'
+
+interface AgentTrainingProps {
+  onTest: () => void
+}
+
+const tones = AGENT_TONE_OPTIONS
+
+const channelRows = [
+  {
+    id: 'whatsapp' as const,
+    label: 'WhatsApp Business',
+    description: 'Respostas automáticas e qualificação em tempo real.',
+    tone: 'success',
+  },
+  {
+    id: 'instagram' as const,
+    label: 'Instagram Direct',
+    description: 'Atende interessados que chegam pelas redes sociais.',
+    tone: 'violet',
+  },
+  {
+    id: 'site' as const,
+    label: 'Chat do site',
+    description: 'Converte visitantes em leads enquanto navegam.',
+    tone: 'accent',
+  },
+]
+
+function greetingFor(tone: AgentTone, name: string) {
+  if (tone === 'formal') {
+    return `Olá! Sou ${name}, assistente virtual da KingLeads. Como posso contribuir com o seu projeto hoje?`
+  }
+  if (tone === 'amigavel') {
+    return `Oi! Tudo bem? Eu sou a ${name}, assistente da KingLeads. Que bom ter você por aqui! Me conta, o que você está buscando?`
+  }
+  if (tone === 'direto') {
+    return `Olá! Sou ${name}. Para eu te direcionar ao especialista certo: qual é o seu objetivo e o prazo desejado?`
+  }
+  return `Olá! Sou a ${name}, assistente da KingLeads. Antes de falar de valores, posso entender um pouco do seu momento e do que você precisa?`
+}
+
+export function AgentTraining({ onTest }: AgentTrainingProps) {
+  const { agentSettings, updateAgentSettings } = useAppData()
+  const { toast } = useToast()
+  const [form, setForm] = useState<AgentSettings>(agentSettings)
+  const [errors, setErrors] = useState<{ name?: string; instructions?: string }>({})
+
+  const dirty = useMemo(
+    () => JSON.stringify(form) !== JSON.stringify(agentSettings),
+    [form, agentSettings],
+  )
+
+  const patch = <K extends keyof AgentSettings>(key: K, value: AgentSettings[K]) => {
+    setForm((current) => ({ ...current, [key]: value }))
+    setErrors((current) => ({ ...current, [key]: undefined }))
+  }
+
+  const quality = useMemo(() => {
+    let score = 30
+    if (form.name.trim()) score += 10
+    if (form.personality.trim().length > 8) score += 12
+    if (form.goal.trim().length > 20) score += 14
+    if (form.instructions.trim().length > 80) score += 22
+    if (form.startHour && form.endHour) score += 6
+    if (Object.values(form.channels).some(Boolean)) score += 6
+    return Math.min(100, score)
+  }, [form])
+
+  const save = () => {
+    const nextErrors: typeof errors = {}
+    if (!form.name.trim()) nextErrors.name = 'Dê um nome para o seu agente.'
+    if (form.instructions.trim().length < 20)
+      nextErrors.instructions = 'Descreva as instruções com pelo menos 20 caracteres.'
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors)
+      return
+    }
+    updateAgentSettings({
+      ...form,
+      name: form.name.trim(),
+      personality: form.personality.trim(),
+      goal: form.goal.trim(),
+      instructions: form.instructions.trim(),
+    })
+    toast({
+      title: 'Treinamento atualizado',
+      description: `${form.name} já está usando as novas instruções.`,
+      tone: 'success',
+    })
+  }
+
+  const restore = () => {
+    setForm(agentSettingsSeed)
+    setErrors({})
+    toast({
+      title: 'Configuração padrão restaurada',
+      description: 'Revise as alterações e salve para aplicar.',
+      tone: 'info',
+    })
+  }
+
+  return (
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.5fr_1fr]">
+      {/* Form --------------------------------------------------------- */}
+      <motion.section
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+        className="card p-4 sm:p-5"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-[14px] font-semibold tracking-[-0.015em] text-ink">
+              Identidade & treinamento
+            </h2>
+            <p className="mt-0.5 text-[11px] text-muted">
+              Defina como a Aurora se apresenta, pensa e conduz cada conversa.
+            </p>
+          </div>
+          {dirty ? (
+            <Badge tone="warning" dot>
+              Alterações não salvas
+            </Badge>
+          ) : (
+            <Badge tone="success" dot>
+              Tudo sincronizado
+            </Badge>
+          )}
+        </div>
+
+        <div className="mt-4 space-y-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Input
+              label="Nome do agente"
+              required
+              value={form.name}
+              onChange={(event) => patch('name', event.target.value)}
+              error={errors.name}
+              placeholder="Ex.: Aurora"
+              maxLength={28}
+            />
+            <Input
+              label="Personalidade"
+              value={form.personality}
+              onChange={(event) => patch('personality', event.target.value)}
+              placeholder="Ex.: Consultora atenciosa e proativa"
+              hint="Um resumo curto que aparece no painel."
+              maxLength={64}
+            />
+          </div>
+
+          <div>
+            <span className="field-label">Tom de voz</span>
+            <div className="grid grid-cols-2 gap-2">
+              {tones.map((tone) => {
+                const active = form.tone === tone.value
+                return (
+                  <button
+                    key={tone.value}
+                    type="button"
+                    onClick={() => patch('tone', tone.value)}
+                    aria-pressed={active}
+                    className={cn(
+                      'rounded-[10px] border px-3 py-2.5 text-left transition-all duration-200',
+                      active
+                        ? 'border-[color:var(--accent-border)] bg-[color:var(--accent-soft)] shadow-[var(--shadow-xs)]'
+                        : 'border-transparent bg-[color:var(--surface-soft)] hover:border-[color:var(--line-strong)]',
+                    )}
+                  >
+                    <span className="flex items-center justify-between gap-2">
+                      <span
+                        className={cn(
+                          'text-[11.5px] font-semibold',
+                          active ? 'text-[color:var(--accent-ink)]' : 'text-ink',
+                        )}
+                      >
+                        {tone.label}
+                      </span>
+                      <span
+                        className={cn(
+                          'grid h-3.5 w-3.5 place-items-center rounded-full border',
+                          active
+                            ? 'border-[color:var(--accent)] bg-[color:var(--accent)] text-white'
+                            : 'border-[color:var(--line-strong)] text-transparent',
+                        )}
+                      >
+                        <CircleCheck size={9} strokeWidth={3} />
+                      </span>
+                    </span>
+                    <span className="mt-0.5 block text-[9.5px] leading-snug text-muted">
+                      {tone.description}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          <Textarea
+            label="Objetivo do agente"
+            value={form.goal}
+            onChange={(event) => patch('goal', event.target.value)}
+            rows={2}
+            hint="O que a Aurora deve alcançar ao final de cada atendimento."
+          />
+
+          <div>
+            <div className="mb-1.5 flex items-center justify-between">
+              <span className="field-label mb-0">Instruções de comportamento</span>
+              <span className="text-[9.5px] tabular-nums text-faint">
+                {form.instructions.length}/600
+              </span>
+            </div>
+            <Textarea
+              value={form.instructions}
+              onChange={(event) => patch('instructions', event.target.value.slice(0, 600))}
+              rows={5}
+              error={errors.instructions}
+              placeholder="Descreva como o agente deve cumprimentar, quais perguntas fazer e o que evitar…"
+              className={errors.instructions ? 'border-[color:var(--danger)]' : undefined}
+            />
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              {[
+                'Cumprimente pelo nome',
+                'Entenda a dor antes do preço',
+                'Nunca prometa prazos',
+              ].map((chip) => (
+                <button
+                  key={chip}
+                  type="button"
+                  onClick={() =>
+                    patch(
+                      'instructions',
+                      `${form.instructions}${form.instructions ? ' ' : ''}${chip}.`.slice(0, 600),
+                    )
+                  }
+                  className="rounded-[6px] bg-[color:var(--surface-soft)] px-2 py-1 text-[9px] font-medium text-muted shadow-[var(--shadow-xs)] transition-colors hover:text-ink"
+                >
+                  + {chip}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <Input
+              label="Início do atendimento"
+              type="time"
+              value={form.startHour}
+              onChange={(event) => patch('startHour', event.target.value)}
+            />
+            <Input
+              label="Fim do atendimento"
+              type="time"
+              value={form.endHour}
+              onChange={(event) => patch('endHour', event.target.value)}
+            />
+          </div>
+
+          <div>
+            <div className="mb-2 flex items-center justify-between">
+              <span className="field-label mb-0">Canais conectados</span>
+              <span className="text-[9.5px] text-faint">Respostas automáticas 24/7</span>
+            </div>
+            <div className="space-y-2">
+              {channelRows.map((channel) => (
+                <div
+                  key={channel.id}
+                  className="flex items-center gap-3 rounded-[10px] bg-[color:var(--surface-soft)] px-3 py-2.5"
+                >
+                  <span
+                    className="grid h-8 w-8 flex-none place-items-center rounded-[8px]"
+                    style={{
+                      color: `var(--${channel.tone}-ink)`,
+                      backgroundColor: `var(--${channel.tone}-soft)`,
+                    }}
+                  >
+                    <BrandIcon name={channel.id} size={14} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[11.5px] font-semibold text-ink">{channel.label}</p>
+                    <p className="truncate text-[9.5px] text-muted">{channel.description}</p>
+                  </div>
+                  <Toggle
+                    checked={form.channels[channel.id]}
+                    onChange={(checked) =>
+                      patch('channels', { ...form.channels, [channel.id]: checked })
+                    }
+                    label={`Conectar ${channel.label}`}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-[color:var(--line)] pt-4">
+          <Button variant="accent" onClick={save} disabled={!dirty}>
+            <Save size={14} />
+            Salvar treinamento
+          </Button>
+          <Button variant="ghost" size="md" onClick={onTest}>
+            <Sparkles size={14} />
+            Testar agora
+          </Button>
+          <button
+            type="button"
+            onClick={restore}
+            className="ml-auto flex items-center gap-1.5 text-[10px] font-semibold text-muted transition-colors hover:text-ink"
+          >
+            <RotateCcw size={11} />
+            Restaurar padrão
+          </button>
+        </div>
+      </motion.section>
+
+      {/* Preview ------------------------------------------------------ */}
+      <div className="space-y-4">
+        <motion.section
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.32, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
+          className="card overflow-hidden"
+        >
+          <div className="flex items-center gap-2.5 border-b border-[color:var(--line)] px-4 py-3">
+            <span
+              className="grid h-8 w-8 flex-none place-items-center rounded-[9px] text-white"
+              style={{
+                background: 'linear-gradient(145deg, #6b8fd7 0%, #4a6cb5 100%)',
+                boxShadow: '2px 3px 8px rgba(82,121,199,0.3)',
+              }}
+            >
+              <Bot size={16} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[11.5px] font-semibold text-ink">
+                {form.name.trim() || 'Seu agente'}
+              </p>
+              <p className="flex items-center gap-1 text-[9px] text-[color:var(--success-ink)]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[color:var(--success)]" />
+                Prévia em tempo real
+              </p>
+            </div>
+            <Badge tone="accent">WhatsApp</Badge>
+          </div>
+
+          <div className="space-y-2.5 bg-[color:var(--surface-soft)] px-3.5 py-4">
+            <div className="flex justify-start">
+              <div className="max-w-[86%] rounded-[11px] rounded-tl-[4px] bg-[color:var(--bg)] px-3 py-2 text-[10.5px] leading-relaxed text-ink shadow-[var(--shadow-xs)]">
+                Oi! Vi o site de vocês e quero entender melhor como funciona o atendimento com IA.
+                <span className="mt-1 block text-[8px] text-faint">09:41</span>
+              </div>
+            </div>
+            <div className="flex items-end justify-end gap-1.5">
+              <div
+                className="max-w-[86%] rounded-[11px] rounded-tr-[4px] px-3 py-2 text-[10.5px] leading-relaxed text-white"
+                style={{
+                  background: 'linear-gradient(145deg, #5b81cc, #4a6cb5)',
+                  boxShadow: '2px 4px 10px rgba(82,121,199,0.24)',
+                }}
+              >
+                {greetingFor(form.tone, form.name.trim() || 'Aurora')}
+                <span className="mt-1 block text-[8px] text-white/65">09:41</span>
+              </div>
+              <span
+                className="mb-1 grid h-5 w-5 flex-none place-items-center rounded-full text-white"
+                style={{ background: 'linear-gradient(145deg, #6b8fd7, #4a6cb5)' }}
+              >
+                <Bot size={10} />
+              </span>
+            </div>
+            <div className="flex justify-start">
+              <div className="max-w-[86%] rounded-[11px] rounded-tl-[4px] bg-[color:var(--bg)] px-3 py-2 text-[10.5px] leading-relaxed text-ink shadow-[var(--shadow-xs)]">
+                Quero um site novo para minha clínica. Quanto custa?
+                <span className="mt-1 block text-[8px] text-faint">09:42</span>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 pl-1">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[color:var(--text-3)]" />
+              <span
+                className="h-1.5 w-1.5 animate-pulse rounded-full bg-[color:var(--text-3)]"
+                style={{ animationDelay: '120ms' }}
+              />
+              <span
+                className="h-1.5 w-1.5 animate-pulse rounded-full bg-[color:var(--text-3)]"
+                style={{ animationDelay: '240ms' }}
+              />
+              <span className="ml-1 text-[8.5px] text-faint">{form.name || 'Aurora'} está digitando…</span>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 px-4 py-3">
+            <p className="text-[9px] leading-relaxed text-faint">
+              A prévia usa as instruções que ainda não foram salvas.
+            </p>
+            <Button size="sm" variant="soft" onClick={onTest}>
+              Abrir simulador
+              <ArrowUpRight size={12} />
+            </Button>
+          </div>
+        </motion.section>
+
+        <motion.section
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.32, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
+          className="card p-4"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[12px] font-semibold text-ink">Qualidade do treinamento</p>
+            <span className="text-[11px] font-semibold tabular-nums text-[color:var(--accent-ink)]">
+              {quality}%
+            </span>
+          </div>
+          <Progress value={quality} tone={quality >= 80 ? 'success' : 'accent'} height={7} className="mt-2.5" />
+          <p className="mt-2 text-[10px] leading-relaxed text-muted">
+            {quality >= 85
+              ? 'Excelente! Seu agente tem contexto suficiente para conduzir conversas com autonomia.'
+              : 'Quanto mais específicas as instruções, melhor a qualidade das respostas automáticas.'}
+          </p>
+
+          <div className="mt-4 space-y-2">
+            {[
+              {
+                done: form.instructions.trim().length > 80,
+                label: 'Instruções detalhadas de comportamento',
+              },
+              { done: form.goal.trim().length > 20, label: 'Objetivo de atendimento definido' },
+              {
+                done: Boolean(form.startHour && form.endHour),
+                label: 'Janela de atendimento configurada',
+              },
+              {
+                done: Object.values(form.channels).some(Boolean),
+                label: 'Pelo menos um canal conectado',
+              },
+            ].map((item) => (
+              <div key={item.label} className="flex items-center gap-2 text-[10px]">
+                <span
+                  className={cn(
+                    'grid h-4 w-4 flex-none place-items-center rounded-full',
+                    item.done
+                      ? 'bg-[color:var(--success-soft)] text-[color:var(--success-ink)]'
+                      : 'bg-[color:var(--surface-soft)] text-[color:var(--text-3)]',
+                  )}
+                >
+                  <CircleCheck size={11} strokeWidth={2.4} />
+                </span>
+                <span className={item.done ? 'text-muted' : 'text-ink'}>{item.label}</span>
+              </div>
+            ))}
+          </div>
+        </motion.section>
+
+        <div className="card-flat space-y-2.5 p-4">
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold text-ink">
+            <Info size={13} className="text-[color:var(--accent-ink)]" />
+            Boas práticas
+          </p>
+          {[
+            'Use frases curtas e faça uma pergunta por vez.',
+            'Nunca informe valores fechados sem validação do time.',
+            'Registre o canal de origem em todas as conversas.',
+          ].map((tip) => (
+            <div key={tip} className="flex items-start gap-2">
+              <BadgeCheck size={12} className="mt-0.5 flex-none text-[color:var(--success-ink)]" />
+              <p className="text-[9.5px] leading-relaxed text-muted">{tip}</p>
+            </div>
+          ))}
+          <div className="flex items-center gap-2 border-t border-[color:var(--line)] pt-2.5 text-[9px] text-faint">
+            <Clock3 size={11} />
+            Última atualização há 2 horas
+            <span className="ml-auto flex items-center gap-1">
+              <ShieldCheck size={11} />
+              Dados seguros
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
