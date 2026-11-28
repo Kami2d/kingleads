@@ -142,12 +142,15 @@ export function AgentTraining({ onTest }: AgentTrainingProps) {
   const [errors, setErrors] = useState<{ name?: string; instructions?: string }>({})
   const [testingAi, setTestingAi] = useState(false)
   const [loadingModels, setLoadingModels] = useState(false)
+  const [testingModels, setTestingModels] = useState(false)
   const [models, setModels] = useState<Array<{ id: string; free?: boolean; note?: string }>>([])
+  const [modelStatus, setModelStatus] = useState<Record<string, 'idle' | 'testing' | 'ok' | 'error'>>({})
 
   useEffect(() => {
     setForm(agentSettings)
     setErrors({})
     setModels([])
+    setModelStatus({})
   }, [agentSettings.id])
 
   const dirty = useMemo(
@@ -241,6 +244,36 @@ export function AgentTraining({ onTest }: AgentTrainingProps) {
     }
   }
 
+  const testModels = async (list: Array<{ id: string; free?: boolean; note?: string }>) => {
+    const targets = list.slice(0, 12)
+    if (targets.length === 0) return
+    setTestingModels(true)
+    setModelStatus(Object.fromEntries(targets.map((m) => [m.id, 'testing'])))
+    for (const model of targets) {
+      try {
+        const res = await fetch('/api/ai/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            agent: {
+              name: form.name,
+              personality: form.personality,
+              instructions: 'Responda curto.',
+              goal: form.goal,
+              tone: form.tone,
+              ai: { ...form.ai, model: model.id, maxTokens: 8 },
+            },
+            messages: [{ role: 'user', content: 'Responda apenas: OK' }],
+          }),
+        })
+        setModelStatus((prev) => ({ ...prev, [model.id]: res.ok ? 'ok' : 'error' }))
+      } catch {
+        setModelStatus((prev) => ({ ...prev, [model.id]: 'error' }))
+      }
+    }
+    setTestingModels(false)
+  }
+
   const loadModels = async () => {
     setLoadingModels(true)
     try {
@@ -265,6 +298,7 @@ export function AgentTraining({ onTest }: AgentTrainingProps) {
       } else {
         toast({ title: 'Modelos atualizados', description: `${list.length} modelo(s) disponível(is).`, tone: 'success' })
       }
+      void testModels(merged)
     } catch (err) {
       toast({ title: 'Falha ao buscar modelos', description: err instanceof Error ? err.message : 'Erro desconhecido.', tone: 'error' })
     } finally {
@@ -483,6 +517,7 @@ export function AgentTraining({ onTest }: AgentTrainingProps) {
                 onChange={(e) => {
                   const provider = e.target.value as AgentSettings['ai']['provider']
                   setModels([])
+                  setModelStatus({})
                   patch('ai', { ...form.ai, provider, model: form.ai.model })
                 }}
                 options={aiProviderOptions}
@@ -524,6 +559,49 @@ export function AgentTraining({ onTest }: AgentTrainingProps) {
                 <p className="mt-1 text-[9.5px] text-faint">
                   Informe a chave e clique em “Buscar modelos” para listar os modelos do provider. Você também pode digitar o modelo manualmente. Indicadores: <span className="font-semibold text-[color:var(--success-ink)]">Grátis</span> = camada gratuita/free detectada; sem indicador = pago/plano ou verificação necessária.
                 </p>
+                {models.length > 0 ? (
+                  <div className="mt-2 rounded-[9px] border border-[color:var(--line)] bg-[color:var(--bg)] p-2">
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                      <p className="text-[9.5px] font-semibold text-muted">Disponibilidade dos modelos</p>
+                      <button
+                        type="button"
+                        onClick={() => void testModels(models)}
+                        disabled={testingModels}
+                        className="text-[9px] font-semibold text-[color:var(--accent-ink)] disabled:opacity-50"
+                      >
+                        {testingModels ? 'Testando...' : 'Re-testar'}
+                      </button>
+                    </div>
+                    <div className="max-h-40 space-y-1 overflow-y-auto pr-1">
+                      {models.slice(0, 20).map((m) => {
+                        const status = modelStatus[m.id] || 'idle'
+                        return (
+                          <button
+                            key={m.id}
+                            type="button"
+                            onClick={() => patch('ai', { ...form.ai, model: m.id })}
+                            className={cn(
+                              'flex w-full items-center gap-2 rounded-[6px] px-2 py-1 text-left text-[9.5px]',
+                              form.ai.model === m.id ? 'bg-[color:var(--accent-soft)]' : 'hover:bg-[color:var(--surface-soft)]',
+                            )}
+                          >
+                            <span
+                              className={cn(
+                                'h-1.5 w-1.5 flex-none rounded-full',
+                                status === 'ok' ? 'bg-[color:var(--success)]' : status === 'error' ? 'bg-[color:var(--danger)]' : status === 'testing' ? 'bg-[color:var(--warning)] animate-pulse' : 'bg-[color:var(--text-3)]',
+                              )}
+                            />
+                            <span className="min-w-0 flex-1 truncate text-ink">{m.id}</span>
+                            {m.free ? <span className="rounded bg-[color:var(--success-soft)] px-1 py-0.5 text-[8px] font-semibold text-[color:var(--success-ink)]">Grátis</span> : null}
+                            <span className={cn('text-[8px] font-medium', status === 'ok' ? 'text-[color:var(--success-ink)]' : status === 'error' ? 'text-[color:var(--danger-ink)]' : 'text-faint')}>
+                              {status === 'ok' ? 'Ativo' : status === 'error' ? 'Indisponível' : status === 'testing' ? 'Testando' : 'Não testado'}
+                            </span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                ) : null}
               </div>
               <Input
                 label="Temperatura"
