@@ -107,7 +107,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                   </span>
                 </div>
               ) : null}
-              <Suspense fallback={<PageSkeleton />}>{children}</Suspense>
+              {dataState.loading ? (
+                <PageSkeleton />
+              ) : (
+                <Suspense fallback={<PageSkeleton />}>{children}</Suspense>
+              )}
             </motion.div>
           </AnimatePresence>
         </main>
