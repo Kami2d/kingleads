@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
 import {
   ArrowUpRight,
@@ -6,7 +6,10 @@ import {
   Bot,
   CircleCheck,
   Clock3,
+  Copy,
   Info,
+  KeyRound,
+  Plug,
   RotateCcw,
   Save,
   ShieldCheck,
@@ -14,12 +17,12 @@ import {
 } from 'lucide-react'
 import type { AgentSettings, AgentTone } from '../../types'
 import { AGENT_TONE_OPTIONS } from '../../data/catalog'
-import { agentSettingsSeed } from '../../data/referenceData'
+import { createDefaultAgent } from '../../data/referenceData'
 import { useAppData } from '../../contexts/AppDataContext'
 import { useToast } from '../../contexts/ToastContext'
 import { Button } from '../../components/ui/Button'
 import { Badge } from '../../components/ui/Badge'
-import { Input, Textarea } from '../../components/ui/Field'
+import { Input, Select, Textarea } from '../../components/ui/Field'
 import { Toggle } from '../../components/ui/Toggle'
 import { Progress } from '../../components/ui/Progress'
 import { BrandIcon } from '../../components/ui/BrandIcon'
@@ -52,6 +55,22 @@ const channelRows = [
   },
 ]
 
+const aiProviderOptions = [
+  { value: 'openai', label: 'OpenAI' },
+  { value: 'anthropic', label: 'Anthropic' },
+  { value: 'groq', label: 'Groq' },
+  { value: 'openrouter', label: 'OpenRouter' },
+  { value: 'custom', label: 'API compatível (custom)' },
+]
+
+const whatsappProviderOptions = [
+  { value: 'none', label: 'Não conectado' },
+  { value: 'meta_whatsapp', label: 'Meta WhatsApp Cloud API' },
+  { value: 'evolution', label: 'Evolution API' },
+  { value: 'zapi', label: 'Z-API' },
+  { value: 'webhook', label: 'Webhook genérico' },
+]
+
 function greetingFor(tone: AgentTone, name: string) {
   if (tone === 'formal') {
     return `Olá! Sou ${name}, assistente virtual da KingLeads. Como posso contribuir com o seu projeto hoje?`
@@ -70,6 +89,12 @@ export function AgentTraining({ onTest }: AgentTrainingProps) {
   const { toast } = useToast()
   const [form, setForm] = useState<AgentSettings>(agentSettings)
   const [errors, setErrors] = useState<{ name?: string; instructions?: string }>({})
+  const [testingAi, setTestingAi] = useState(false)
+
+  useEffect(() => {
+    setForm(agentSettings)
+    setErrors({})
+  }, [agentSettings.id])
 
   const dirty = useMemo(
     () => JSON.stringify(form) !== JSON.stringify(agentSettings),
@@ -116,13 +141,50 @@ export function AgentTraining({ onTest }: AgentTrainingProps) {
   }
 
   const restore = () => {
-    setForm(agentSettingsSeed)
+    const defaults = createDefaultAgent({ id: form.id, name: form.name || 'Aurora' })
+    setForm({ ...defaults, id: form.id, createdAt: form.createdAt })
     setErrors({})
     toast({
       title: 'Configuração padrão restaurada',
       description: 'Revise as alterações e salve para aplicar.',
       tone: 'info',
     })
+  }
+
+  const testAi = async () => {
+    setTestingAi(true)
+    try {
+      const res = await fetch('/api/ai/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          agent: {
+            name: form.name,
+            personality: form.personality,
+            instructions: form.instructions,
+            goal: form.goal,
+            tone: form.tone,
+            ai: form.ai,
+          },
+          messages: [{ role: 'user', content: 'Responda apenas com: OK' }],
+        }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data?.error || 'Falha ao testar IA.')
+      toast({
+        title: 'IA conectada',
+        description: String(data.text || 'Resposta recebida com sucesso.').slice(0, 120),
+        tone: 'success',
+      })
+    } catch (err) {
+      toast({
+        title: 'Falha no teste da IA',
+        description: err instanceof Error ? err.message : 'Erro desconhecido.',
+        tone: 'error',
+      })
+    } finally {
+      setTestingAi(false)
+    }
   }
 
   return (
@@ -317,6 +379,129 @@ export function AgentTraining({ onTest }: AgentTrainingProps) {
                 </div>
               ))}
             </div>
+          </div>
+
+          <div className="rounded-[12px] border border-[color:var(--line)] bg-[color:var(--surface-soft)] p-3.5">
+            <div className="flex items-center gap-2">
+              <span className="grid h-8 w-8 place-items-center rounded-[8px] bg-[color:var(--accent-soft)] text-[color:var(--accent-ink)]">
+                <Sparkles size={14} />
+              </span>
+              <div>
+                <p className="text-[12px] font-semibold text-ink">Configuração da IA</p>
+                <p className="text-[10px] text-muted">Modelo usado para gerar respostas no simulador e nos canais.</p>
+              </div>
+            </div>
+            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Select
+                label="Provider de IA"
+                value={form.ai.provider}
+                onChange={(e) => patch('ai', { ...form.ai, provider: e.target.value as AgentSettings['ai']['provider'] })}
+                options={aiProviderOptions}
+              />
+              <Input
+                label="Modelo"
+                value={form.ai.model}
+                onChange={(e) => patch('ai', { ...form.ai, model: e.target.value })}
+                placeholder="Ex.: gpt-4.1-mini"
+              />
+              <Input
+                label="Temperatura"
+                type="number"
+                min={0}
+                max={2}
+                step={0.1}
+                value={String(form.ai.temperature)}
+                onChange={(e) => patch('ai', { ...form.ai, temperature: Number(e.target.value) })}
+              />
+              <Input
+                label="Máx. tokens"
+                type="number"
+                min={64}
+                max={4000}
+                step={1}
+                value={String(form.ai.maxTokens)}
+                onChange={(e) => patch('ai', { ...form.ai, maxTokens: Number(e.target.value) })}
+              />
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <Button size="sm" variant="soft" onClick={testAi} loading={testingAi}>
+                <Plug size={13} />
+                Testar conexão IA
+              </Button>
+              <span className="text-[9.5px] text-faint">Usa a chave configurada no servidor.</span>
+            </div>
+            <p className="mt-2 text-[9.5px] leading-relaxed text-faint">
+              <KeyRound size={11} className="mr-1 inline-block" />
+              Para segurança, configure a chave da IA no servidor (ex.: <code>OPENAI_API_KEY</code> na Vercel). O simulador/API usa a variável de ambiente.
+            </p>
+          </div>
+
+          <div className="rounded-[12px] border border-[color:var(--line)] bg-[color:var(--surface-soft)] p-3.5">
+            <div className="flex items-center gap-2">
+              <span className="grid h-8 w-8 place-items-center rounded-[8px] bg-[color:var(--success-soft)] text-[color:var(--success-ink)]">
+                <Plug size={14} />
+              </span>
+              <div>
+                <p className="text-[12px] font-semibold text-ink">Integração WhatsApp / Chatbot</p>
+                <p className="text-[10px] text-muted">Configure o provider para receber e responder mensagens.</p>
+              </div>
+            </div>
+            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Select
+                label="Provider"
+                value={form.integration.whatsappProvider}
+                onChange={(e) => patch('integration', { ...form.integration, whatsappProvider: e.target.value as AgentSettings['integration']['whatsappProvider'] })}
+                options={whatsappProviderOptions}
+              />
+              <Input
+                label="Token de verificação do webhook"
+                value={form.integration.metaVerifyToken}
+                onChange={(e) => patch('integration', { ...form.integration, metaVerifyToken: e.target.value })}
+                placeholder="Token para validar webhook"
+              />
+            </div>
+
+            {form.integration.whatsappProvider === 'meta_whatsapp' ? (
+              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Input label="Phone Number ID" value={form.integration.metaPhoneNumberId} onChange={(e) => patch('integration', { ...form.integration, metaPhoneNumberId: e.target.value })} />
+                <Input label="Business Account ID" value={form.integration.metaBusinessAccountId} onChange={(e) => patch('integration', { ...form.integration, metaBusinessAccountId: e.target.value })} />
+              </div>
+            ) : null}
+
+            {form.integration.whatsappProvider === 'evolution' ? (
+              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Input label="Base URL" value={form.integration.evolutionBaseUrl} onChange={(e) => patch('integration', { ...form.integration, evolutionBaseUrl: e.target.value })} placeholder="https://sua-evolution.com" />
+                <Input label="Instância" value={form.integration.evolutionInstance} onChange={(e) => patch('integration', { ...form.integration, evolutionInstance: e.target.value })} />
+              </div>
+            ) : null}
+
+            {form.integration.whatsappProvider === 'zapi' ? (
+              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Input label="Instance ID" value={form.integration.zapiInstanceId} onChange={(e) => patch('integration', { ...form.integration, zapiInstanceId: e.target.value })} />
+                <Input label="Client Token" value={form.integration.zapiClientToken} onChange={(e) => patch('integration', { ...form.integration, zapiClientToken: e.target.value })} />
+              </div>
+            ) : null}
+
+            <div className="mt-3 rounded-[9px] bg-[color:var(--bg)] p-2.5 shadow-[var(--shadow-in-sm)]">
+              <p className="text-[9.5px] font-semibold text-muted">Webhook do agente</p>
+              <p className="mt-1 break-all text-[10px] text-ink">
+                {typeof window !== 'undefined' ? `${window.location.origin}/api/webhooks/whatsapp/${form.id}` : `/api/webhooks/whatsapp/${form.id}`}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  const url = `${window.location.origin}/api/webhooks/whatsapp/${form.id}`
+                  void navigator.clipboard?.writeText(url)
+                  toast({ title: 'Webhook copiado', description: 'URL copiada para a área de transferência.', tone: 'success' })
+                }}
+                className="mt-2 inline-flex items-center gap-1 text-[10px] font-semibold text-[color:var(--accent-ink)]"
+              >
+                <Copy size={12} /> Copiar URL
+              </button>
+            </div>
+            <p className="mt-2 text-[9.5px] leading-relaxed text-faint">
+              Tokens/chaves sensíveis devem ser configurados como variáveis de ambiente no servidor (Vercel). Os campos acima guardam configuração não sensível/identificadores.
+            </p>
           </div>
         </div>
 

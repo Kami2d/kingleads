@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Bot, Gauge, MessagesSquare, Sparkles, Workflow } from 'lucide-react'
+import { Bot, Gauge, MessagesSquare, Plus, Sparkles, Workflow } from 'lucide-react'
 import { useAppData } from '../contexts/AppDataContext'
 import { useToast } from '../contexts/ToastContext'
 import { PageHeader } from '../components/ui/PageHeader'
 import { Button } from '../components/ui/Button'
 import { Badge } from '../components/ui/Badge'
+import { Select } from '../components/ui/Field'
 import { AgentOverview } from './agent/AgentOverview'
 import { AgentTraining } from './agent/AgentTraining'
 import { AgentAutomations } from './agent/AgentAutomations'
@@ -27,7 +28,7 @@ const tabs: Array<{
 ]
 
 export function AgentPage() {
-  const { agentSettings, automations, toggleAgentActive } = useAppData()
+  const { agents, selectedAgentId, setSelectedAgentId, addAgent, agentSettings, automations, toggleAgentActive } = useAppData()
   const { toast } = useToast()
   const [tab, setTab] = useState<AgentTab>('visao')
   const [chatTarget, setChatTarget] = useState<string | null>(null)
@@ -49,8 +50,26 @@ export function AgentPage() {
         subtitle="Treine, acompanhe e automatize o atendimento inteligente do seu negócio."
         actions={
           <>
+            <div className="min-w-[180px]">
+              <Select
+                aria-label="Selecionar agente"
+                value={selectedAgentId ?? agentSettings.id}
+                onChange={(e) => setSelectedAgentId(e.target.value)}
+                options={agents.map((agent) => ({ value: agent.id, label: agent.name }))}
+              />
+            </div>
+            <Button
+              variant="soft"
+              onClick={() => {
+                const agent = addAgent()
+                toast({ title: 'Agente criado', description: `${agent.name} foi adicionado.`, tone: 'success' })
+              }}
+            >
+              <Plus size={15} />
+              Novo agente
+            </Button>
             <Badge tone={agentSettings.active ? 'success' : 'neutral'} dot>
-              {agentSettings.active ? 'Aurora online' : 'Aurora pausada'}
+              {agentSettings.active ? `${agentSettings.name} online` : `${agentSettings.name} pausada`}
             </Badge>
             <Button variant="accent" onClick={() => openChat()}>
               <Sparkles size={15} />
@@ -123,7 +142,7 @@ export function AgentPage() {
         >
           <Bot size={14} className="flex-none text-[color:var(--warning-ink)]" />
           <p className="min-w-0 flex-1 text-[10.5px] text-muted">
-            <span className="font-semibold text-ink">A Aurora está pausada.</span> Nenhuma
+            <span className="font-semibold text-ink">{agentSettings.name} está pausada.</span> Nenhuma
             mensagem será respondida automaticamente nos canais conectados.
           </p>
           <Button
@@ -132,7 +151,7 @@ export function AgentPage() {
             onClick={() => {
               toggleAgentActive()
               toast({
-                title: 'Aurora reativada',
+                title: `${agentSettings.name} reativada`,
                 description: 'O atendimento automático voltou a funcionar.',
                 tone: 'success',
               })

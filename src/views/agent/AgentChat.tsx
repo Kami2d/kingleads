@@ -204,7 +204,7 @@ export function AgentChat({ initialConversationId }: AgentChatProps) {
     setMobileView('chat')
   }
 
-  const send = (text: string) => {
+  const send = async (text: string) => {
     const trimmed = text.trim()
     if (!trimmed || !selected) return
 
@@ -214,22 +214,56 @@ export function AgentChat({ initialConversationId }: AgentChatProps) {
     if (!agentSettings.active) {
       toast({
         title: 'Agente pausado',
-        description: 'Ative a Aurora para gerar respostas automáticas.',
+        description: `Ative ${agentSettings.name} para gerar respostas automáticas.`,
         tone: 'info',
       })
       return
     }
 
     setTyping(true)
-    const timer = window.setTimeout(() => {
+    try {
+      const history = [...selected.messages, { id: 'tmp', from: 'contact' as const, text: trimmed, time: nowTime() }]
+        .slice(-12)
+        .map((m) => ({ role: m.from === 'agent' ? ('assistant' as const) : ('user' as const), content: m.text }))
+
+      const res = await fetch('/api/ai/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          agent: {
+            name: agentSettings.name,
+            personality: agentSettings.personality,
+            instructions: agentSettings.instructions,
+            goal: agentSettings.goal,
+            tone: agentSettings.tone,
+            ai: agentSettings.ai,
+          },
+          messages: history,
+        }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data?.error || 'Falha ao gerar resposta da IA.')
+
+      appendMessage(selected.id, {
+        from: 'agent',
+        text: String(data.text || '').trim() || buildReply(trimmed, agentSettings.tone, agentSettings.name),
+        time: nowTime(),
+      })
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Erro ao chamar IA.'
       appendMessage(selected.id, {
         from: 'agent',
         text: buildReply(trimmed, agentSettings.tone, agentSettings.name),
         time: nowTime(),
       })
+      toast({
+        title: 'IA em modo fallback',
+        description: message,
+        tone: 'info',
+      })
+    } finally {
       setTyping(false)
-    }, 1500)
-    timers.current.push(timer)
+    }
   }
 
   if (!selected) {
@@ -378,7 +412,7 @@ export function AgentChat({ initialConversationId }: AgentChatProps) {
               {selected.company} · {channelLabel[selected.channel]}
               <span className="hidden items-center gap-1 sm:flex">
                 <span className="h-1 w-1 rounded-full bg-[color:var(--text-3)]" />
-                Aurora respondendo
+                {agentSettings.name} respondendo
               </span>
             </p>
           </div>

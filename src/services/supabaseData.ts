@@ -10,6 +10,7 @@ export const COLLECTIONS = [
   'notifications',
   'automations',
   'conversations',
+  'agents',
 ] as const
 
 export type Collection = (typeof COLLECTIONS)[number]

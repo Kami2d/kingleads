@@ -225,7 +225,31 @@ export interface Activity {
 
 export type AgentTone = 'formal' | 'amigavel' | 'direto' | 'consultivo'
 
-export interface AgentSettings {
+export type AgentAiProvider = 'openai' | 'anthropic' | 'groq' | 'openrouter' | 'custom'
+export type AgentChannelProvider = 'none' | 'meta_whatsapp' | 'evolution' | 'zapi' | 'webhook'
+
+export interface AgentAiConfig {
+  provider: AgentAiProvider
+  model: string
+  temperature: number
+  maxTokens: number
+  apiKeyConfigured?: boolean
+}
+
+export interface AgentIntegrationConfig {
+  whatsappProvider: AgentChannelProvider
+  webhookToken: string
+  metaPhoneNumberId: string
+  metaBusinessAccountId: string
+  metaVerifyToken: string
+  evolutionBaseUrl: string
+  evolutionInstance: string
+  zapiInstanceId: string
+  zapiClientToken: string
+}
+
+export interface Agent {
+  id: string
   name: string
   personality: string
   instructions: string
@@ -235,7 +259,14 @@ export interface AgentSettings {
   endHour: string
   channels: { whatsapp: boolean; instagram: boolean; site: boolean }
   active: boolean
+  ai: AgentAiConfig
+  integration: AgentIntegrationConfig
+  createdAt: string
+  updatedAt: string
 }
+
+/** Compatibilidade com código legado que ainda usa AgentSettings. */
+export type AgentSettings = Agent
 
 export interface Automation {
   id: string
@@ -245,6 +276,7 @@ export interface Automation {
   enabled: boolean
   runs: number
   icon: 'reply' | 'followup' | 'qualify' | 'return' | 'notify'
+  agentId?: string
 }
 
 export type ChatChannel = 'whatsapp' | 'instagram' | 'site'
@@ -258,6 +290,7 @@ export interface ChatMessage {
 
 export interface Conversation {
   id: string
+  agentId?: string
   name: string
   company: string
   channel: ChatChannel
@@ -265,6 +298,7 @@ export interface Conversation {
   time: string
   unread: number
   messages: ChatMessage[]
+  externalId?: string
 }
 
 /* ------------------------------------------------------------------ */

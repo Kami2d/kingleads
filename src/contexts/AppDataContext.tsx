@@ -1,8 +1,9 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { User } from '@supabase/supabase-js'
 import type {
   Activity,
   ActivityType,
+  Agent,
   AgentSettings,
   Appointment,
   Automation,
@@ -19,7 +20,7 @@ import type {
   Project,
   ProjectTask,
 } from '../types'
-import { agentSettingsSeed, profileSeed } from '../data/referenceData'
+import { createDefaultAgent, profileSeed } from '../data/referenceData'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { useSupabaseCollection, useSupabaseSetting } from '../hooks/useSupabaseState'
 import { uid } from '../utils/id'
@@ -94,6 +95,14 @@ interface AppDataContextValue {
   markNotificationRead: (id: string) => void
   markAllNotificationsRead: () => void
 
+  agents: Agent[]
+  selectedAgentId: string | null
+  setSelectedAgentId: (id: string) => void
+  addAgent: (input?: Partial<Agent>) => Agent
+  updateAgent: (agent: Agent) => void
+  deleteAgent: (id: string) => void
+
+  /** Compat: agente selecionado/primário */
   agentSettings: AgentSettings
   updateAgentSettings: (patch: Partial<AgentSettings>) => void
   toggleAgentActive: () => void
@@ -153,11 +162,7 @@ export function AppDataProvider({
     profileFallback,
     reportError('profile'),
   )
-  const agentSettingsState = useSupabaseSetting<AgentSettings>(
-    'agent_settings',
-    agentSettingsSeed,
-    reportError('agentSettings'),
-  )
+  const agentsState = useSupabaseCollection<Agent>('agents', reportError('agents'))
   const leadsState = useSupabaseCollection<Lead>('leads', reportError('leads'))
   const dealsState = useSupabaseCollection<Deal>('deals', reportError('deals'))
   const appointmentsState = useSupabaseCollection<Appointment>('appointments', reportError('appointments'))
@@ -169,7 +174,7 @@ export function AppDataProvider({
   const conversationsState = useSupabaseCollection<Conversation>('conversations', reportError('conversations'))
 
   const { value: profile, setValue: setProfile } = profileState
-  const { value: agentSettings, setValue: setAgentSettings } = agentSettingsState
+  const { data: agents, setData: setAgents } = agentsState
   const { data: leads, setData: setLeads } = leadsState
   const { data: deals, setData: setDeals } = dealsState
   const { data: appointments, setData: setAppointments } = appointmentsState
@@ -180,6 +185,8 @@ export function AppDataProvider({
   const { data: automations, setData: setAutomations } = automationsState
   const { data: conversations, setData: setConversations } = conversationsState
 
+  const [selectedAgentId, setSelectedAgentIdState] = useState<string | null>(null)
+
   const owners = useMemo(() => {
     const names = new Set<string>([profile.name])
     for (const item of [...leads, ...deals, ...projects, ...appointments]) {
@@ -188,12 +195,38 @@ export function AppDataProvider({
     return Array.from(names).sort((a, b) => a.localeCompare(b, 'pt-BR'))
   }, [profile.name, leads, deals, projects, appointments])
 
+  useEffect(() => {
+    if (agentsState.loading) return
+    if (agents.length === 0) {
+      const seed = createDefaultAgent()
+      setAgents([seed])
+      setSelectedAgentIdState(seed.id)
+      return
+    }
+    const defaults = createDefaultAgent()
+    const normalized = agents.map((agent) => ({
+      ...defaults,
+      ...agent,
+      channels: { ...defaults.channels, ...(agent.channels || {}) },
+      ai: { ...defaults.ai, ...(agent.ai || {}) },
+      integration: { ...defaults.integration, ...(agent.integration || {}) },
+    }))
+    const changed = JSON.stringify(normalized) !== JSON.stringify(agents)
+    if (changed) {
+      setAgents(normalized)
+      return
+    }
+    if (!selectedAgentId || !agents.some((agent) => agent.id === selectedAgentId)) {
+      setSelectedAgentIdState(agents[0].id)
+    }
+  }, [agents, agentsState.loading, selectedAgentId, setAgents])
+
   const dataState = useMemo(
     () => ({
       configured: isSupabaseConfigured,
       loading:
         profileState.loading ||
-        agentSettingsState.loading ||
+        agentsState.loading ||
         leadsState.loading ||
         dealsState.loading ||
         appointmentsState.loading ||
@@ -207,7 +240,7 @@ export function AppDataProvider({
     }),
     [
       profileState.loading,
-      agentSettingsState.loading,
+      agentsState.loading,
       leadsState.loading,
       dealsState.loading,
       appointmentsState.loading,
@@ -534,12 +567,57 @@ export function AppDataProvider({
 
   /* --------------------------- Agente IA --------------------------- */
 
+  const fallbackAgent = useMemo(() => createDefaultAgent({ id: 'agent-fallback', name: 'Aurora' }), [])
+  const agentSettings = agents.find((agent) => agent.id === selectedAgentId) ?? agents[0] ?? fallbackAgent
+
+  const setSelectedAgentId = (id: string) => setSelectedAgentIdState(id)
+
+  const addAgent = (input: Partial<Agent> = {}) => {
+    const agent = createDefaultAgent({
+      name: input.name?.trim() || `Agente ${agents.length + 1}`,
+      ...input,
+      id: input.id || `agent-${uid('ag').replace('ag_', '')}`,
+    })
+    setAgents((current) => [...current, agent])
+    setSelectedAgentIdState(agent.id)
+    return agent
+  }
+
+  const updateAgent = (agent: Agent) => {
+    setAgents((current) =>
+      current.map((item) => (item.id === agent.id ? { ...agent, updatedAt: new Date().toISOString() } : item)),
+    )
+  }
+
+  const deleteAgent = (id: string) => {
+    setAgents((current) => {
+      const next = current.filter((item) => item.id !== id)
+      if (next.length === 0) {
+        const seed = createDefaultAgent()
+        setSelectedAgentIdState(seed.id)
+        return [seed]
+      }
+      if (selectedAgentId === id) setSelectedAgentIdState(next[0].id)
+      return next
+    })
+  }
+
   const updateAgentSettings = (patch: Partial<AgentSettings>) => {
-    setAgentSettings((current) => ({ ...current, ...patch }))
+    const targetId = agentSettings.id
+    setAgents((current) =>
+      current.map((item) =>
+        item.id === targetId ? { ...item, ...patch, updatedAt: new Date().toISOString() } : item,
+      ),
+    )
   }
 
   const toggleAgentActive = () => {
-    setAgentSettings((current) => ({ ...current, active: !current.active }))
+    const targetId = agentSettings.id
+    setAgents((current) =>
+      current.map((item) =>
+        item.id === targetId ? { ...item, active: !item.active, updatedAt: new Date().toISOString() } : item,
+      ),
+    )
   }
 
   const toggleAutomation = (id: string) => {
@@ -616,6 +694,12 @@ export function AppDataProvider({
         notifications,
         markNotificationRead,
         markAllNotificationsRead,
+        agents,
+        selectedAgentId,
+        setSelectedAgentId,
+        addAgent,
+        updateAgent,
+        deleteAgent,
         agentSettings,
         updateAgentSettings,
         toggleAgentActive,
