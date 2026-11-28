@@ -2,7 +2,11 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import {
   CalendarDays,
   Check,
+  Clapperboard,
   Clock3,
+  Download,
+  FileImage,
+  Globe2,
   ListChecks,
   Pencil,
   Plus,
@@ -12,6 +16,7 @@ import {
 } from 'lucide-react'
 import type { Project } from '../../types'
 import { PROJECT_STATUS_META } from '../../data/catalog'
+import { normalizeSiteUrl } from '../../data/projectMedia'
 import { useAppData } from '../../contexts/AppDataContext'
 import { useToast } from '../../contexts/ToastContext'
 import { Drawer } from '../../components/ui/Drawer'
@@ -20,7 +25,8 @@ import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Input, Select, Textarea } from '../../components/ui/Field'
 import { Progress } from '../../components/ui/Progress'
-import { formatCurrency } from '../../utils/format'
+import { getProjectFileUrl } from '../../services/projectFiles'
+import { formatCurrency, formatFileSize } from '../../utils/format'
 import {
   daysBetween,
   formatDateTime,
@@ -57,6 +63,30 @@ export function ProjectDrawer({ project, open, onClose, onEdit, onDelete }: Proj
   const [taskAssignee, setTaskAssignee] = useState(profile.name)
   const [taskDue, setTaskDue] = useState('')
   const [updateText, setUpdateText] = useState('')
+  const [fileUrls, setFileUrls] = useState<Record<string, string>>({})
+
+  useEffect(() => {
+    const attachments = project?.attachments ?? []
+    let active = true
+    setFileUrls({})
+    if (attachments.length === 0) return () => { active = false }
+
+    Promise.all(
+      attachments.map(async (item) => [item.path, await getProjectFileUrl(item.path)] as const),
+    )
+      .then((entries) => {
+        if (!active) return
+        setFileUrls(
+          Object.fromEntries(
+            entries.filter((entry): entry is readonly [string, string] => Boolean(entry[1])),
+          ),
+        )
+      })
+      .catch(() => undefined)
+    return () => {
+      active = false
+    }
+  }, [project?.id, project?.attachments])
 
   useEffect(() => {
     if (!project) return
@@ -76,6 +106,10 @@ export function ProjectDrawer({ project, open, onClose, onEdit, onDelete }: Proj
   }
 
   const statusMeta = PROJECT_STATUS_META[project.status]
+  const siteUrl = project.siteUrl ? normalizeSiteUrl(project.siteUrl) : null
+  const attachments = project.attachments ?? []
+  const videoFormats = project.videoFormats ?? []
+  const imageFormats = project.imageFormats ?? []
   const doneTasks = project.tasks.filter((task) => task.done).length
   const daysLeft = daysBetween(startOfDay(new Date()), startOfDay(new Date(project.dueDate)))
   const progressDirty = progress !== project.progress
@@ -210,6 +244,130 @@ export function ProjectDrawer({ project, open, onClose, onEdit, onDelete }: Proj
             </p>
           </div>
         </div>
+
+        {siteUrl || videoFormats.length > 0 || imageFormats.length > 0 || attachments.length > 0 ? (
+          <div>
+            <div className="mb-2.5 flex items-center gap-2">
+              <span className="grid h-6 w-6 place-items-center rounded-[6px] bg-[color:var(--bg)] text-[color:var(--accent-ink)] shadow-[var(--shadow-in-sm)]">
+                <Globe2 size={13} />
+              </span>
+              <p className="text-[9.5px] font-semibold uppercase tracking-[0.1em] text-faint">
+                Site e entregas
+              </p>
+            </div>
+
+            {siteUrl ? (
+              <div className="overflow-hidden rounded-[11px] border border-[color:var(--line)] bg-[color:var(--surface-soft)]">
+                <div className="flex items-center justify-between gap-2 border-b border-[color:var(--line)] px-3 py-2">
+                  <span className="flex min-w-0 items-center gap-1.5 text-[10px] font-medium text-ink">
+                    <Globe2 size={12} className="flex-none text-faint" />
+                    <span className="truncate">{siteUrl.replace(/^https?:\/\//, '')}</span>
+                  </span>
+                  <a
+                    href={siteUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex-none text-[9.5px] font-semibold text-[color:var(--accent-ink)] hover:opacity-75"
+                  >
+                    Abrir site ↗
+                  </a>
+                </div>
+                <div className="relative h-[150px] bg-white">
+                  <iframe
+                    src={siteUrl}
+                    title={`Prévia do site de ${project.name}`}
+                    loading="lazy"
+                    sandbox="allow-scripts allow-same-origin allow-popups"
+                    className="pointer-events-none h-full w-full border-0"
+                  />
+                  <a
+                    href={siteUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`Abrir o site de ${project.name} em uma nova aba`}
+                    className="absolute inset-0"
+                  />
+                </div>
+                <p className="px-3 py-2 text-[9px] leading-relaxed text-faint">
+                  Clique na prévia para abrir o site em uma nova aba. Alguns sites bloqueiam a
+                  exibição em iframe.
+                </p>
+              </div>
+            ) : null}
+
+            {videoFormats.length > 0 ? (
+              <div className="mt-2.5">
+                <p className="mb-1 text-[9px] font-medium uppercase tracking-[0.08em] text-faint">
+                  Formatos de vídeo
+                </p>
+                <div className="flex flex-wrap gap-1">
+                  {videoFormats.map((format) => (
+                    <Badge key={format} tone="violet">
+                      {format}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            {imageFormats.length > 0 ? (
+              <div className="mt-2.5">
+                <p className="mb-1 text-[9px] font-medium uppercase tracking-[0.08em] text-faint">
+                  Formatos de imagem
+                </p>
+                <div className="flex flex-wrap gap-1">
+                  {imageFormats.map((format) => (
+                    <Badge key={format} tone="accent">
+                      {format}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            {attachments.length > 0 ? (
+              <div className="mt-2.5 space-y-1.5">
+                {attachments.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex items-center gap-2 rounded-[9px] border border-[color:var(--line)] bg-[color:var(--surface-soft)] px-2.5 py-2"
+                  >
+                    <span className="grid h-7 w-7 flex-none place-items-center rounded-[7px] bg-[color:var(--accent-soft)] text-[color:var(--accent-ink)]">
+                      {item.category === 'video' ? (
+                        <Clapperboard size={13} />
+                      ) : (
+                        <FileImage size={13} />
+                      )}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[10.5px] font-medium text-ink">
+                        {item.name}
+                      </span>
+                      <span className="text-[9px] text-faint">
+                        {item.category === 'video' ? 'Edição de vídeo' : 'Artes gráficas'} ·{' '}
+                        {formatFileSize(item.size)}
+                      </span>
+                    </span>
+                    {fileUrls[item.path] ? (
+                      <a
+                        href={fileUrls[item.path]}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        download={item.name}
+                        aria-label={`Abrir ${item.name}`}
+                        className="icon-btn icon-btn-sm icon-btn-ghost flex-none"
+                      >
+                        <Download size={13} />
+                      </a>
+                    ) : (
+                      <span className="flex-none text-[9px] text-faint">—</span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
 
         <div>
           <div className="mb-2 flex items-center justify-between">

@@ -131,6 +131,19 @@ export interface ProjectUpdate {
   date: string
 }
 
+export type ProjectAttachmentCategory = 'video' | 'artes'
+
+/** Arquivo enviado ao bucket `project-files`; os bytes ficam no Storage e os metadados no projeto. */
+export interface ProjectAttachment {
+  id: string
+  name: string
+  path: string
+  size: number
+  type: string
+  category: ProjectAttachmentCategory
+  createdAt: string
+}
+
 export interface Project {
   id: string
   name: string
@@ -146,6 +159,10 @@ export interface Project {
   notes: string
   tasks: ProjectTask[]
   updates: ProjectUpdate[]
+  siteUrl?: string
+  videoFormats?: string[]
+  imageFormats?: string[]
+  attachments?: ProjectAttachment[]
 }
 
 /* ------------------------------------------------------------------ */

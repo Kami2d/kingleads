@@ -7,6 +7,7 @@ import {
   Ellipsis,
   Eye,
   FolderKanban,
+  Globe2,
   LayoutGrid,
   List,
   ListChecks,
@@ -36,6 +37,8 @@ import { EmptyState } from '../components/ui/EmptyState'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
 import { ProjectDrawer } from './projects/ProjectDrawer'
 import { ProjectFormModal } from './projects/ProjectFormModal'
+import { normalizeSiteUrl } from '../data/projectMedia'
+import { removeProjectFiles } from '../services/projectFiles'
 import { formatCurrency, formatCurrencyShort } from '../utils/format'
 import { daysBetween, formatShortDate, startOfDay } from '../utils/date'
 import { cn } from '../utils/cn'
@@ -177,6 +180,7 @@ export function ProjectsPage() {
       {filtered.map((project) => {
         const meta = PROJECT_STATUS_META[project.status]
         const styles = TONE_STYLES[meta.tone]
+        const siteUrl = project.siteUrl ? normalizeSiteUrl(project.siteUrl) : null
         const doneTasks = project.tasks.filter((task) => task.done).length
         const daysLeft = daysBetween(
           startOfDay(new Date()),
@@ -250,6 +254,19 @@ export function ProjectsPage() {
               <Badge tone={meta.tone} dot>
                 {meta.label}
               </Badge>
+              {siteUrl ? (
+                <a
+                  href={siteUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(event) => event.stopPropagation()}
+                  className="flex items-center gap-1 text-[9.5px] font-semibold text-[color:var(--accent-ink)] hover:opacity-75"
+                  title="Abrir site do projeto"
+                >
+                  <Globe2 size={10} />
+                  Site
+                </a>
+              ) : null}
               <span
                 className={cn(
                   'ml-auto flex items-center gap-1 text-[9.5px] font-medium',
@@ -614,6 +631,10 @@ export function ProjectsPage() {
         onConfirm={() => {
           if (!deleteTarget) return
           deleteProject(deleteTarget.id)
+          const paths = (deleteTarget.attachments ?? []).map((item) => item.path)
+          if (paths.length > 0) {
+            removeProjectFiles(paths).catch(() => undefined)
+          }
           toast({
             title: 'Projeto excluído',
             description: `${deleteTarget.name} foi removido do portfólio.`,

@@ -38,6 +38,8 @@ export type NewChargeInput = Omit<Charge, 'id' | 'createdAt' | 'code' | 'status'
   code?: string
 }
 export type NewProjectInput = Omit<Project, 'id' | 'tasks' | 'updates'> & {
+  /** Id gerado pelo formulário para que os anexos já possam ser enviados na criação. */
+  id?: string
   tasks?: ProjectTask[]
   updates?: Project['updates']
 }
@@ -411,7 +413,7 @@ export function AppDataProvider({
   const addProject = (input: NewProjectInput) => {
     const project: Project = {
       ...input,
-      id: uid('proj'),
+      id: input.id ?? uid('proj'),
       tasks: input.tasks ?? [],
       updates: input.updates ?? [],
     }

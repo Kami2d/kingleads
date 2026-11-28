@@ -1,7 +1,7 @@
 -- ---------------------------------------------------------------------------
 -- KingLeads — SETUP COMPLETO (arquivo único)
 -- Execute este arquivo no SQL Editor do Supabase.
--- Ele inclui: 0001_initial_schema + 0002_harden_auth + 0003_agents.
+-- Ele inclui: 0001_initial_schema + 0002_harden_auth + 0003_agents + 0004_project_files.
 -- Seguro para rodar em banco novo ou em banco que já rodou versões anteriores.
 -- ---------------------------------------------------------------------------
 
@@ -303,3 +303,59 @@ create policy "kingleads_owner" on public.agents
   to authenticated
   using (user_id = auth.uid())
   with check (user_id = auth.uid());
+
+-- =========================
+-- 0004_project_files.sql
+-- =========================
+-- Anexos de projetos: bucket privado; os arquivos ficam em
+-- `{user_id}/{project_id}/{arquivo}` e só o dono da pasta acessa.
+-- Metadados (nome, tamanho, caminho) ficam no jsonb de public.projects.
+
+insert into storage.buckets (id, name, public)
+values ('project-files', 'project-files', false)
+on conflict (id) do nothing;
+
+-- 50 MB por arquivo, mesmo limite validado na interface.
+update storage.buckets
+set file_size_limit = 52428800
+where id = 'project-files';
+
+drop policy if exists "project_files_select_own" on storage.objects;
+create policy "project_files_select_own" on storage.objects
+  for select
+  to authenticated
+  using (
+    bucket_id = 'project-files'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );
+
+drop policy if exists "project_files_insert_own" on storage.objects;
+create policy "project_files_insert_own" on storage.objects
+  for insert
+  to authenticated
+  with check (
+    bucket_id = 'project-files'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );
+
+drop policy if exists "project_files_update_own" on storage.objects;
+create policy "project_files_update_own" on storage.objects
+  for update
+  to authenticated
+  using (
+    bucket_id = 'project-files'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  )
+  with check (
+    bucket_id = 'project-files'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );
+
+drop policy if exists "project_files_delete_own" on storage.objects;
+create policy "project_files_delete_own" on storage.objects
+  for delete
+  to authenticated
+  using (
+    bucket_id = 'project-files'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );
