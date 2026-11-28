@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import { Link, useLocation, useNavigate } from '@/lib/next-router-compat'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   Bell,
+  Bug,
   CalendarDays,
   ChevronDown,
   ChevronRight,
@@ -22,9 +24,11 @@ import { useUi } from '../../contexts/UiContext'
 import { useAppData } from '../../contexts/AppDataContext'
 import { useAuth } from '../../contexts/AuthContext'
 import { useToast } from '../../contexts/ToastContext'
+import { useLogs } from '../../contexts/LogContext'
 import { Avatar } from '../ui/Avatar'
 import { IconButton } from '../ui/IconButton'
 import { Dropdown, DropdownDivider, DropdownItem } from '../ui/Dropdown'
+import { Modal } from '../ui/Modal'
 import { relativeTime } from '../../utils/date'
 import type { NotificationItem } from '../../types'
 import { cn } from '../../utils/cn'
@@ -72,9 +76,12 @@ export function Header() {
   const { profile, notifications, markAllNotificationsRead, markNotificationRead } = useAppData()
   const { signOut } = useAuth()
   const { toast } = useToast()
+  const { logs, clearLogs } = useLogs()
+  const [logsOpen, setLogsOpen] = useState(false)
 
   const pageLabel = pageLabels[location.pathname] ?? 'Dashboard'
   const unreadCount = notifications.filter((item) => !item.read).length
+  const errorLogCount = logs.filter((item) => item.level === 'error').length
 
   return (
     <header className="sticky top-0 z-30 border-b border-[color:var(--line)] bg-[color:var(--bg-glass)] backdrop-blur-2xl">
@@ -138,6 +145,21 @@ export function Header() {
                 {theme === 'light' ? <Moon size={17} /> : <Sun size={17} />}
               </motion.span>
             </AnimatePresence>
+          </IconButton>
+
+          <IconButton
+            label="Eventos e erros"
+            size="sm"
+            ghost
+            onClick={() => setLogsOpen(true)}
+            className="relative"
+          >
+            <Bug size={17} />
+            {errorLogCount > 0 ? (
+              <span className="absolute right-[7px] top-[6px] grid h-[15px] min-w-[15px] place-items-center rounded-full bg-[color:var(--danger)] px-1 text-[8.5px] font-bold text-white">
+                {errorLogCount > 99 ? '99+' : errorLogCount}
+              </span>
+            ) : null}
           </IconButton>
 
           <Dropdown
@@ -294,6 +316,87 @@ export function Header() {
           </Dropdown>
         </div>
       </div>
+
+      <Modal
+        open={logsOpen}
+        onClose={() => setLogsOpen(false)}
+        title="Eventos e erros"
+        description="Registro local de eventos, avisos e erros capturados no navegador."
+        size="xl"
+        footer={
+          <>
+            <span className="mr-auto text-[10.5px] text-muted">
+              {logs.length} registro(s)
+            </span>
+            <button
+              type="button"
+              onClick={clearLogs}
+              className="h-9 rounded-[9px] border border-[color:var(--line-strong)] px-3 text-[11px] font-semibold text-muted transition-colors hover:text-ink"
+            >
+              Limpar
+            </button>
+            <button
+              type="button"
+              onClick={() => setLogsOpen(false)}
+              className="h-9 rounded-[9px] bg-[color:var(--accent-soft)] px-3 text-[11px] font-semibold text-[color:var(--accent-ink)]"
+            >
+              Fechar
+            </button>
+          </>
+        }
+        bodyClassName="max-h-[70vh]"
+      >
+        {logs.length === 0 ? (
+          <div className="rounded-[10px] border border-dashed border-[color:var(--line-strong)] px-4 py-8 text-center">
+            <p className="text-[12px] font-semibold text-ink">Nenhum evento registrado</p>
+            <p className="mt-1 text-[11px] text-muted">
+              Erros, avisos e rejeições capturados aparecerão aqui.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {logs.map((entry) => {
+              const tone =
+                entry.level === 'error'
+                  ? 'bg-[color:var(--danger-soft)] text-[color:var(--danger-ink)]'
+                  : entry.level === 'warn'
+                    ? 'bg-[color:var(--warning-soft)] text-[color:var(--warning-ink)]'
+                    : 'bg-[color:var(--accent-soft)] text-[color:var(--accent-ink)]'
+              return (
+                <div
+                  key={entry.id}
+                  className="rounded-[10px] border border-[color:var(--line)] bg-[color:var(--surface-soft)] p-3"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={cn(
+                        'rounded-[6px] px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.06em]',
+                        tone,
+                      )}
+                    >
+                      {entry.level}
+                    </span>
+                    <span className="text-[9.5px] text-faint">
+                      {new Date(entry.timestamp).toLocaleString('pt-BR')}
+                    </span>
+                    {entry.source ? (
+                      <span className="truncate text-[9.5px] text-faint">{entry.source}</span>
+                    ) : null}
+                  </div>
+                  <p className="mt-1.5 break-words text-[11px] font-medium text-ink">
+                    {entry.message}
+                  </p>
+                  {entry.details && entry.details !== entry.message ? (
+                    <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-[8px] bg-[color:var(--bg)] p-2 text-[9.5px] leading-relaxed text-muted shadow-[var(--shadow-in-sm)]">
+                      {entry.details}
+                    </pre>
+                  ) : null}
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </Modal>
     </header>
   )
 }
