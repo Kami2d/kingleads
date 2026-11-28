@@ -26,11 +26,4 @@ export const agentSettingsSeed: AgentSettings = {
   active: true,
 }
 
-/** Métricas estáticas da página do agente — ainda não derivadas do banco. */
-export const agentMetrics = {
-  attendances: 1_284,
-  conversations: 862,
-  capturedLeads: 327,
-  conversionRate: 24.6,
-  trends: { attendances: 12.4, conversations: 9.8, capturedLeads: 16.2, conversionRate: 3.4 },
-}
+

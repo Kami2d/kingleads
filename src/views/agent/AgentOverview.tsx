@@ -1,16 +1,6 @@
 import { useMemo } from 'react'
 import { motion } from 'framer-motion'
 import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts'
-import {
-  ArrowDownRight,
   ArrowUpRight,
   Bot,
   Clock3,
@@ -25,15 +15,13 @@ import {
 import type { Tone } from '../../types'
 import { useAppData } from '../../contexts/AppDataContext'
 import { useToast } from '../../contexts/ToastContext'
-import { agentMetrics } from '../../data/referenceData'
 import { Panel } from '../../components/ui/Panel'
 import { Badge } from '../../components/ui/Badge'
 import { Toggle } from '../../components/ui/Toggle'
 import { Progress } from '../../components/ui/Progress'
 import { BrandIcon } from '../../components/ui/BrandIcon'
-import { GlassTooltip } from '../../components/charts/GlassTooltip'
+import { EmptyState } from '../../components/ui/EmptyState'
 import { formatNumber, formatPercent } from '../../utils/format'
-import { relativeTime } from '../../utils/date'
 import { cn } from '../../utils/cn'
 
 interface AgentOverviewProps {
@@ -41,28 +29,6 @@ interface AgentOverviewProps {
   onConfigure: () => void
   onOpenAutomations: () => void
 }
-
-const chartData = [
-  { label: 'Seg', atendimentos: 148, qualificados: 31 },
-  { label: 'Ter', atendimentos: 172, qualificados: 38 },
-  { label: 'Qua', atendimentos: 164, qualificados: 34 },
-  { label: 'Qui', atendimentos: 196, qualificados: 46 },
-  { label: 'Sex', atendimentos: 214, qualificados: 52 },
-  { label: 'Sáb', atendimentos: 118, qualificados: 24 },
-  { label: 'Dom', atendimentos: 92, qualificados: 19 },
-]
-
-const channels: Array<{
-  id: 'instagram' | 'whatsapp' | 'site'
-  label: string
-  value: number
-  percent: number
-  tone: Tone
-}> = [
-  { id: 'whatsapp', label: 'WhatsApp', value: 512, percent: 52, tone: 'success' as Tone },
-  { id: 'instagram', label: 'Instagram', value: 326, percent: 33, tone: 'violet' as Tone },
-  { id: 'site', label: 'Site', value: 148, percent: 15, tone: 'accent' as Tone },
-]
 
 const automationIcon = {
   reply: Bot,
@@ -72,48 +38,29 @@ const automationIcon = {
   notify: Sparkles,
 } as const
 
-const metricCards = [
-  {
-    label: 'Atendimentos',
-    value: formatNumber(agentMetrics.attendances),
-    delta: agentMetrics.trends.attendances,
-    helper: 'nos últimos 30 dias',
-    icon: MessagesSquare,
-    tone: 'accent' as Tone,
-  },
-  {
-    label: 'Conversas ativas',
-    value: formatNumber(agentMetrics.conversations),
-    delta: agentMetrics.trends.conversations,
-    helper: 'em todos os canais',
-    icon: Users,
-    tone: 'violet' as Tone,
-  },
-  {
-    label: 'Leads capturados',
-    value: formatNumber(agentMetrics.capturedLeads),
-    delta: agentMetrics.trends.capturedLeads,
-    helper: 'enviados ao funil',
-    icon: Target,
-    tone: 'success' as Tone,
-  },
-  {
-    label: 'Taxa de conversão',
-    value: formatPercent(agentMetrics.conversionRate),
-    delta: agentMetrics.trends.conversionRate,
-    helper: 'lead → oportunidade',
-    icon: Gauge,
-    tone: 'warning' as Tone,
-  },
-]
+const channelMeta: Record<
+  'whatsapp' | 'instagram' | 'site',
+  { label: string; tone: Tone }
+> = {
+  whatsapp: { label: 'WhatsApp', tone: 'success' as Tone },
+  instagram: { label: 'Instagram', tone: 'violet' as Tone },
+  site: { label: 'Site', tone: 'accent' as Tone },
+}
 
 export function AgentOverview({
   onOpenChat,
   onConfigure,
   onOpenAutomations,
 }: AgentOverviewProps) {
-  const { agentSettings, toggleAgentActive, automations, toggleAutomation, conversations } =
-    useAppData()
+  const {
+    agentSettings,
+    toggleAgentActive,
+    automations,
+    toggleAutomation,
+    conversations,
+    leads,
+    deals,
+  } = useAppData()
   const { toast } = useToast()
 
   const totalAutomationRuns = useMemo(
@@ -123,6 +70,73 @@ export function AgentOverview({
 
   const activeAutomations = automations.filter((automation) => automation.enabled)
   const recentConversations = conversations.slice(0, 3)
+
+  const totalMessages = useMemo(
+    () => conversations.reduce((sum, conversation) => sum + conversation.messages.length, 0),
+    [conversations],
+  )
+
+  const unreadConversations = conversations.filter((item) => item.unread > 0).length
+
+  const capturedLeads = leads.length
+  const wonDeals = deals.filter((deal) => deal.stage === 'fechado').length
+  const conversionRate = capturedLeads > 0 ? (wonDeals / capturedLeads) * 100 : 0
+
+  const metricCards: Array<{
+    label: string
+    value: string
+    helper: string
+    icon: typeof MessagesSquare
+    tone: Tone
+  }> = [
+    {
+      label: 'Atendimentos',
+      value: formatNumber(conversations.length),
+      helper: 'conversas registradas',
+      icon: MessagesSquare,
+      tone: 'accent' as Tone,
+    },
+    {
+      label: 'Conversas ativas',
+      value: formatNumber(unreadConversations),
+      helper: 'aguardando resposta',
+      icon: Users,
+      tone: 'violet' as Tone,
+    },
+    {
+      label: 'Leads capturados',
+      value: formatNumber(capturedLeads),
+      helper: 'na base de leads',
+      icon: Target,
+      tone: 'success' as Tone,
+    },
+    {
+      label: 'Taxa de conversão',
+      value: formatPercent(conversionRate),
+      helper: 'negócios fechados / leads',
+      icon: Gauge,
+      tone: 'warning' as Tone,
+    },
+  ]
+
+  const channelStats = useMemo(() => {
+    const counts: Record<'whatsapp' | 'instagram' | 'site', number> = {
+      whatsapp: 0,
+      instagram: 0,
+      site: 0,
+    }
+    for (const conversation of conversations) {
+      counts[conversation.channel] += 1
+    }
+    const total = conversations.length
+    return (Object.keys(channelMeta) as Array<keyof typeof channelMeta>).map((id) => ({
+      id,
+      label: channelMeta[id].label,
+      tone: channelMeta[id].tone,
+      value: counts[id],
+      percent: total > 0 ? Math.round((counts[id] / total) * 100) : 0,
+    }))
+  }, [conversations])
 
   return (
     <div className="space-y-4">
@@ -254,243 +268,118 @@ export function AgentOverview({
 
       {/* Metrics ------------------------------------------------------- */}
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        {metricCards.map((metric, index) => {
-          const positive = metric.delta >= 0
-          return (
-            <motion.div
-              key={metric.label}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.35, delay: index * 0.05, ease: [0.22, 1, 0.36, 1] }}
-              className="card-flat p-3.5"
+        {metricCards.map((metric, index) => (
+          <motion.div
+            key={metric.label}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35, delay: index * 0.05, ease: [0.22, 1, 0.36, 1] }}
+            className="card-flat p-3.5"
+          >
+            <span
+              className="grid h-9 w-9 place-items-center rounded-[9px]"
+              style={{
+                color: `var(--${metric.tone}-ink)`,
+                backgroundColor: `var(--${metric.tone}-soft)`,
+              }}
             >
-              <div className="flex items-start justify-between">
-                <span
-                  className="grid h-9 w-9 place-items-center rounded-[9px]"
-                  style={{
-                    color: `var(--${metric.tone}-ink)`,
-                    backgroundColor: `var(--${metric.tone}-soft)`,
-                  }}
-                >
-                  <metric.icon size={16} />
-                </span>
-                <span
-                  className={cn(
-                    'flex items-center gap-0.5 rounded-[6px] px-1.5 py-0.5 text-[9.5px] font-semibold',
-                    positive
-                      ? 'text-[color:var(--success-ink)]'
-                      : 'text-[color:var(--danger-ink)]',
-                  )}
-                  style={{
-                    backgroundColor: positive ? 'var(--success-soft)' : 'var(--danger-soft)',
-                  }}
-                >
-                  {positive ? <ArrowUpRight size={10} /> : <ArrowDownRight size={10} />}
-                  {formatPercent(Math.abs(metric.delta))}
-                </span>
-              </div>
-              <p className="mt-3 text-[22px] font-semibold leading-none tabular-nums tracking-[-0.03em] text-ink">
-                {metric.value}
-              </p>
-              <p className="mt-1.5 text-[10px] font-medium text-muted">{metric.label}</p>
-              <p className="mt-0.5 hidden text-[9px] text-faint sm:block">{metric.helper}</p>
-            </motion.div>
-          )
-        })}
+              <metric.icon size={16} />
+            </span>
+            <p className="mt-3 text-[22px] font-semibold leading-none tabular-nums tracking-[-0.03em] text-ink">
+              {metric.value}
+            </p>
+            <p className="mt-1.5 text-[10px] font-medium text-muted">{metric.label}</p>
+            <p className="mt-0.5 hidden text-[9px] text-faint sm:block">{metric.helper}</p>
+          </motion.div>
+        ))}
       </div>
 
       {/* Chart + channels --------------------------------------------- */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.6fr_1fr]">
         <Panel
-          title="Atendimentos da semana"
-          subtitle="Volume total e leads qualificados pelo agente"
+          title="Resumo de atendimentos"
+          subtitle="Dados reais das conversas e automações do agente"
           icon={<Gauge size={15} />}
-          action={
-            <Badge tone="accent" dot>
-              1m 42s de resposta média
-            </Badge>
-          }
         >
-          <div className="mb-3 flex items-center gap-4">
-            <span className="flex items-center gap-1.5 text-[10px] text-muted">
-              <span
-                className="h-[7px] w-[7px] rounded-[2px]"
-                style={{ background: 'var(--accent)' }}
-              />
-              Atendimentos
-            </span>
-            <span className="flex items-center gap-1.5 text-[10px] text-muted">
-              <span
-                className="h-[7px] w-[7px] rounded-[2px]"
-                style={{ background: 'var(--success)' }}
-              />
-              Qualificados
-            </span>
-            <span className="ml-auto hidden text-[9.5px] text-faint sm:block">
-              {formatNumber(agentMetrics.attendances)} no total
-            </span>
-          </div>
-          <div className="chart-stage px-1 pb-1 pt-2">
-            <div className="h-[232px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart
-                  data={chartData}
-                  margin={{ top: 10, right: 10, left: -18, bottom: 0 }}
-                >
-                  <defs>
-                    <linearGradient id="agentAreaAccent" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.3} />
-                      <stop offset="100%" stopColor="var(--accent)" stopOpacity={0} />
-                    </linearGradient>
-                    <linearGradient id="agentAreaSuccess" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="var(--success)" stopOpacity={0.2} />
-                      <stop offset="100%" stopColor="var(--success)" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid
-                    stroke="var(--chart-grid)"
-                    strokeDasharray="3 5"
-                    vertical={false}
-                  />
-                  <XAxis
-                    dataKey="label"
-                    tick={{ fontSize: 10, fill: 'var(--chart-axis)' }}
-                    tickLine={false}
-                    axisLine={false}
-                    dy={8}
-                  />
-                  <YAxis
-                    tick={{ fontSize: 10, fill: 'var(--chart-axis)' }}
-                    tickLine={false}
-                    axisLine={false}
-                    width={48}
-                    allowDecimals={false}
-                  />
-                  <Tooltip content={<GlassTooltip />} cursor={{ stroke: 'var(--line-strong)' }} />
-                  <Area
-                    type="monotone"
-                    dataKey="atendimentos"
-                    name="Atendimentos"
-                    stroke="var(--accent)"
-                    strokeWidth={2.4}
-                    fill="url(#agentAreaAccent)"
-                    dot={false}
-                    activeDot={{
-                      r: 4,
-                      strokeWidth: 2.5,
-                      stroke: 'var(--bg)',
-                      fill: 'var(--accent)',
-                    }}
-                    animationDuration={900}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="qualificados"
-                    name="Qualificados"
-                    stroke="var(--success)"
-                    strokeWidth={2}
-                    fill="url(#agentAreaSuccess)"
-                    dot={false}
-                    activeDot={{
-                      r: 3,
-                      strokeWidth: 2,
-                      stroke: 'var(--bg)',
-                      fill: 'var(--success)',
-                    }}
-                    animationDuration={900}
-                    animationBegin={120}
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-          <div className="mt-3 grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {[
-              { label: 'Mensagens trocadas', value: '4.812' },
-              { label: 'Tempo economizado', value: '31,4 h' },
-              { label: 'Resolução sem humano', value: '78%' },
+              { label: 'Conversas', value: formatNumber(conversations.length) },
+              { label: 'Mensagens trocadas', value: formatNumber(totalMessages) },
+              { label: 'Automações ativas', value: formatNumber(activeAutomations.length) },
+              { label: 'Negócios fechados', value: formatNumber(wonDeals) },
             ].map((item) => (
               <div
                 key={item.label}
-                className="rounded-[9px] bg-[color:var(--surface-soft)] px-2.5 py-2 text-center"
+                className="rounded-[9px] bg-[color:var(--surface-soft)] px-2.5 py-3 text-center"
               >
-                <p className="text-[12.5px] font-semibold tabular-nums text-ink">{item.value}</p>
-                <p className="mt-0.5 truncate text-[8.5px] text-faint">{item.label}</p>
+                <p className="text-[14px] font-semibold tabular-nums text-ink">{item.value}</p>
+                <p className="mt-0.5 text-[8.5px] text-faint">{item.label}</p>
               </div>
             ))}
           </div>
+
+          {conversations.length === 0 ? (
+            <div className="mt-3">
+              <EmptyState
+                icon={<MessagesSquare size={18} />}
+                title="Sem dados de atendimento"
+                description="Quando o agente começar a receber conversas, o resumo aparecerá aqui."
+              />
+            </div>
+          ) : (
+            <div className="mt-3 rounded-[11px] bg-[color:var(--bg)] p-3.5 shadow-[var(--shadow-in-sm)]">
+              <p className="text-[11px] font-semibold text-ink">Atividade registrada</p>
+              <p className="mt-1 text-[10px] leading-relaxed text-muted">
+                {formatNumber(conversations.length)} conversa(s), {formatNumber(totalMessages)} mensagem(ns)
+                e {formatNumber(totalAutomationRuns)} execução(ões) de automação registradas.
+              </p>
+            </div>
+          )}
         </Panel>
 
         <Panel
           title="Canais de atendimento"
-          subtitle="Distribuição das conversas em 30 dias"
+          subtitle="Distribuição das conversas por canal"
           icon={<MessagesSquare size={15} />}
         >
-          <div className="space-y-3.5">
-            {channels.map((channel, index) => (
-              <div key={channel.id}>
-                <div className="mb-1.5 flex items-center justify-between gap-2">
-                  <span className="flex items-center gap-2 text-[11px] font-medium text-ink">
-                    <span
-                      className="grid h-6 w-6 place-items-center rounded-[6px]"
-                      style={{
-                        color: `var(--${channel.tone}-ink)`,
-                        backgroundColor: `var(--${channel.tone}-soft)`,
-                      }}
-                    >
-                      <BrandIcon name={channel.id} size={12} />
+          {conversations.length === 0 ? (
+            <EmptyState
+              icon={<MessagesSquare size={18} />}
+              title="Nenhuma conversa registrada"
+              description="As conversas por canal aparecerão aqui quando o agente atender clientes."
+            />
+          ) : (
+            <div className="space-y-3.5">
+              {channelStats.map((channel, index) => (
+                <div key={channel.id}>
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-2 text-[11px] font-medium text-ink">
+                      <span
+                        className="grid h-6 w-6 place-items-center rounded-[6px]"
+                        style={{
+                          color: `var(--${channel.tone}-ink)`,
+                          backgroundColor: `var(--${channel.tone}-soft)`,
+                        }}
+                      >
+                        <BrandIcon name={channel.id} size={12} />
+                      </span>
+                      {channel.label}
                     </span>
-                    {channel.label}
-                  </span>
-                  <span className="text-[10px] text-muted">
-                    <span className="font-semibold tabular-nums text-ink">{channel.value}</span>{' '}
-                    · {channel.percent}%
-                  </span>
+                    <span className="text-[10px] text-muted">
+                      <span className="font-semibold tabular-nums text-ink">{channel.value}</span>{' '}
+                      · {channel.percent}%
+                    </span>
+                  </div>
+                  <Progress
+                    value={channel.percent}
+                    tone={channel.tone}
+                    height={6}
+                    delay={index * 0.08}
+                  />
                 </div>
-                <Progress
-                  value={channel.percent}
-                  tone={channel.tone}
-                  height={6}
-                  delay={index * 0.08}
-                />
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-4 rounded-[11px] bg-[color:var(--bg)] p-3.5 shadow-[var(--shadow-in-sm)]">
-            <div className="flex items-center gap-3.5">
-              <div className="relative grid h-[72px] w-[72px] flex-none place-items-center">
-                <div
-                  className="absolute inset-0 rounded-full"
-                  style={{
-                    background:
-                      'conic-gradient(var(--success) 0% 78%, var(--donut-track) 78% 100%)',
-                    mask: 'radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px))',
-                    WebkitMask:
-                      'radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px))',
-                  }}
-                />
-                <div className="text-center">
-                  <p className="text-[15px] font-semibold leading-none tabular-nums text-ink">
-                    78%
-                  </p>
-                  <p className="mt-0.5 text-[7.5px] font-semibold uppercase tracking-[0.08em] text-faint">
-                    resolvido
-                  </p>
-                </div>
-              </div>
-              <div className="min-w-0">
-                <p className="text-[11px] font-semibold text-ink">Resolução automática</p>
-                <p className="mt-1 text-[10px] leading-relaxed text-muted">
-                  Quase 8 em cada 10 conversas são concluídas sem intervenção do time.
-                </p>
-                <div className="mt-1.5 flex items-center gap-1 text-[9px] font-medium text-[color:var(--success-ink)]">
-                  <ArrowUpRight size={10} />
-                  +6,2% vs. mês anterior
-                </div>
-              </div>
+              ))}
             </div>
-          </div>
+          )}
 
           <button
             type="button"
@@ -575,61 +464,49 @@ export function AgentOverview({
           }
           bodyClassName="pt-2"
         >
-          <div className="space-y-1">
-            {recentConversations.map((conversation) => (
-              <button
-                key={conversation.id}
-                type="button"
-                onClick={() => onOpenChat(conversation.id)}
-                className="flex w-full items-start gap-2.5 rounded-[9px] px-2 py-2 text-left transition-colors hover:bg-[color:var(--hover)]"
-              >
-                <span className="mt-0.5 grid h-7 w-7 flex-none place-items-center rounded-full bg-[color:var(--bg)] text-[color:var(--text-2)] shadow-[var(--shadow-in-sm)]">
-                  <BrandIcon name={conversation.channel} size={12} />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-2">
-                    <span className="truncate text-[11px] font-semibold text-ink">
-                      {conversation.name}
+          {recentConversations.length === 0 ? (
+            <EmptyState
+              icon={<MessagesSquare size={18} />}
+              title="Nenhuma conversa recente"
+              description="As conversas atendidas pelo agente aparecerão aqui."
+            />
+          ) : (
+            <div className="space-y-1">
+              {recentConversations.map((conversation) => (
+                <button
+                  key={conversation.id}
+                  type="button"
+                  onClick={() => onOpenChat(conversation.id)}
+                  className="flex w-full items-start gap-2.5 rounded-[9px] px-2 py-2 text-left transition-colors hover:bg-[color:var(--hover)]"
+                >
+                  <span className="mt-0.5 grid h-7 w-7 flex-none place-items-center rounded-full bg-[color:var(--bg)] text-[color:var(--text-2)] shadow-[var(--shadow-in-sm)]">
+                    <BrandIcon name={conversation.channel} size={12} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-2">
+                      <span className="truncate text-[11px] font-semibold text-ink">
+                        {conversation.name}
+                      </span>
+                      <span className="ml-auto flex-none text-[8.5px] text-faint">
+                        {conversation.time}
+                      </span>
                     </span>
-                    <span className="ml-auto flex-none text-[8.5px] text-faint">
-                      {conversation.time}
+                    <span className="mt-0.5 block truncate text-[9.5px] text-muted">
+                      {conversation.lastMessage}
                     </span>
                   </span>
-                  <span className="mt-0.5 block truncate text-[9.5px] text-muted">
-                    {conversation.lastMessage}
-                  </span>
-                </span>
-                {conversation.unread > 0 ? (
-                  <span className="mt-1 grid h-[15px] min-w-[15px] flex-none place-items-center rounded-full bg-[color:var(--accent)] px-1 text-[8px] font-bold text-white">
-                    {conversation.unread}
-                  </span>
-                ) : null}
-              </button>
-            ))}
-          </div>
-
-          <div className="mt-3 flex items-start gap-2.5 rounded-[10px] bg-[color:var(--accent-soft)] px-3 py-2.5">
-            <Sparkles size={14} className="mt-0.5 flex-none text-[color:var(--accent-ink)]" />
-            <div className="min-w-0">
-              <p className="text-[10.5px] font-semibold text-ink">Sugestão da Aurora</p>
-              <p className="mt-0.5 text-[9.5px] leading-relaxed text-muted">
-                Ative o lembrete de 48h para reduzir em até 18% os no-shows da semana.
-              </p>
-              <button
-                type="button"
-                onClick={onOpenAutomations}
-                className="mt-1.5 text-[9.5px] font-semibold text-[color:var(--accent-ink)] hover:opacity-75"
-              >
-                Revisar automações →
-              </button>
+                  {conversation.unread > 0 ? (
+                    <span className="mt-1 grid h-[15px] min-w-[15px] flex-none place-items-center rounded-full bg-[color:var(--accent)] px-1 text-[8px] font-bold text-white">
+                      {conversation.unread}
+                    </span>
+                  ) : null}
+                </button>
+              ))}
             </div>
-          </div>
+          )}
         </Panel>
       </div>
 
-      <p className="pb-1 text-center text-[9.5px] text-faint">
-        Estatísticas demonstrativas atualizadas há {relativeTime(new Date(Date.now() - 1000 * 60 * 4))}.
-      </p>
     </div>
   )
 }
