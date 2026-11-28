@@ -197,6 +197,7 @@ export function AppDataProvider({
 
   useEffect(() => {
     if (agentsState.loading) return
+    if (errors.agents) return
     if (agents.length === 0) {
       const seed = createDefaultAgent()
       setAgents([seed])
@@ -219,7 +220,7 @@ export function AppDataProvider({
     if (!selectedAgentId || !agents.some((agent) => agent.id === selectedAgentId)) {
       setSelectedAgentIdState(agents[0].id)
     }
-  }, [agents, agentsState.loading, selectedAgentId, setAgents])
+  }, [agents, agentsState.loading, selectedAgentId, setAgents, errors.agents])
 
   const dataState = useMemo(
     () => ({

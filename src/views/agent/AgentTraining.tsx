@@ -19,6 +19,7 @@ import type { AgentSettings, AgentTone } from '../../types'
 import { AGENT_TONE_OPTIONS } from '../../data/catalog'
 import { createDefaultAgent } from '../../data/referenceData'
 import { useAppData } from '../../contexts/AppDataContext'
+import { isSupabaseConfigured } from '../../lib/supabase'
 import { useToast } from '../../contexts/ToastContext'
 import { Button } from '../../components/ui/Button'
 import { Badge } from '../../components/ui/Badge'
@@ -200,9 +201,11 @@ export function AgentTraining({ onTest }: AgentTrainingProps) {
       instructions: form.instructions.trim(),
     })
     toast({
-      title: 'Treinamento atualizado',
-      description: `${form.name} já está usando as novas instruções.`,
-      tone: 'success',
+      title: isSupabaseConfigured ? 'Configuração salva' : 'Configuração salva localmente',
+      description: isSupabaseConfigured
+        ? `${form.name || 'Agente'} foi atualizado. Se aparecer erro de sincronização, execute a migration 000_full_setup.sql no Supabase.`
+        : 'Supabase não configurado: as alterações não persistem após recarregar a página.',
+      tone: isSupabaseConfigured ? 'success' : 'info',
     })
   }
 
