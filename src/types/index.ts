@@ -233,6 +233,7 @@ export interface AgentAiConfig {
   model: string
   temperature: number
   maxTokens: number
+  apiKey?: string
   apiKeyConfigured?: boolean
 }
 

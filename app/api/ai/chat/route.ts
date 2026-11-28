@@ -43,7 +43,7 @@ export async function POST(request: Request) {
         personality?: string
         goal?: string
         tone?: string
-        ai?: { provider?: string; model?: string; temperature?: number; maxTokens?: number }
+        ai?: { provider?: string; model?: string; temperature?: number; maxTokens?: number; apiKey?: string }
       }
     } = body || {}
 
@@ -62,12 +62,13 @@ export async function POST(request: Request) {
       )
     }
 
-    const { baseUrl, apiKey } = getProviderConfig(provider)
+    const { baseUrl, apiKey: envKey } = getProviderConfig(provider)
+    const apiKey = (agent?.ai?.apiKey || '').trim() || envKey
     if (!apiKey) {
       return NextResponse.json(
         {
           error:
-            'Chave de API da IA não configurada no servidor. Configure OPENAI_API_KEY (ou GROQ_API_KEY/OPENROUTER_API_KEY/AI_API_KEY) nas variáveis de ambiente.',
+            'Informe a chave de API da IA na configuração do agente ou configure OPENAI_API_KEY/GROQ_API_KEY/OPENROUTER_API_KEY/AI_API_KEY no servidor.',
         },
         { status: 400 },
       )

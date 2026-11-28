@@ -90,10 +90,13 @@ export function AgentTraining({ onTest }: AgentTrainingProps) {
   const [form, setForm] = useState<AgentSettings>(agentSettings)
   const [errors, setErrors] = useState<{ name?: string; instructions?: string }>({})
   const [testingAi, setTestingAi] = useState(false)
+  const [loadingModels, setLoadingModels] = useState(false)
+  const [models, setModels] = useState<string[]>([])
 
   useEffect(() => {
     setForm(agentSettings)
     setErrors({})
+    setModels([])
   }, [agentSettings.id])
 
   const dirty = useMemo(
@@ -184,6 +187,33 @@ export function AgentTraining({ onTest }: AgentTrainingProps) {
       })
     } finally {
       setTestingAi(false)
+    }
+  }
+
+  const loadModels = async () => {
+    setLoadingModels(true)
+    try {
+      const res = await fetch('/api/ai/models', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ provider: form.ai.provider, apiKey: form.ai.apiKey || '' }),
+      })
+      const data = await res.json().catch(() => ({}))
+      const list = Array.isArray(data?.models) ? data.models.filter((m: any) => typeof m === 'string') : []
+      const merged = form.ai.model && !list.includes(form.ai.model) ? [form.ai.model, ...list] : list
+      setModels(merged)
+      if (merged.length > 0 && !merged.includes(form.ai.model)) {
+        patch('ai', { ...form.ai, model: merged[0] })
+      }
+      if (data?.error) {
+        toast({ title: 'Modelos carregados com aviso', description: String(data.error), tone: 'info' })
+      } else {
+        toast({ title: 'Modelos atualizados', description: `${list.length} modelo(s) disponível(is).`, tone: 'success' })
+      }
+    } catch (err) {
+      toast({ title: 'Falha ao buscar modelos', description: err instanceof Error ? err.message : 'Erro desconhecido.', tone: 'error' })
+    } finally {
+      setLoadingModels(false)
     }
   }
 
@@ -395,15 +425,48 @@ export function AgentTraining({ onTest }: AgentTrainingProps) {
               <Select
                 label="Provider de IA"
                 value={form.ai.provider}
-                onChange={(e) => patch('ai', { ...form.ai, provider: e.target.value as AgentSettings['ai']['provider'] })}
+                onChange={(e) => {
+                  const provider = e.target.value as AgentSettings['ai']['provider']
+                  setModels([])
+                  patch('ai', { ...form.ai, provider, model: form.ai.model })
+                }}
                 options={aiProviderOptions}
               />
               <Input
-                label="Modelo"
-                value={form.ai.model}
-                onChange={(e) => patch('ai', { ...form.ai, model: e.target.value })}
-                placeholder="Ex.: gpt-4.1-mini"
+                label="Chave da API"
+                type="password"
+                value={form.ai.apiKey || ''}
+                onChange={(e) => patch('ai', { ...form.ai, apiKey: e.target.value })}
+                placeholder="Cole a chave da API da IA"
+                autoComplete="off"
               />
+              <div className="sm:col-span-2">
+                <div className="flex items-end gap-2">
+                  <div className="min-w-0 flex-1">
+                    {models.length > 0 ? (
+                      <Select
+                        label="Modelo"
+                        value={form.ai.model}
+                        onChange={(e) => patch('ai', { ...form.ai, model: e.target.value })}
+                        options={models.map((m) => ({ value: m, label: m }))}
+                      />
+                    ) : (
+                      <Input
+                        label="Modelo"
+                        value={form.ai.model}
+                        onChange={(e) => patch('ai', { ...form.ai, model: e.target.value })}
+                        placeholder="Ex.: gpt-4.1-mini"
+                      />
+                    )}
+                  </div>
+                  <Button size="sm" variant="soft" onClick={loadModels} loading={loadingModels} className="mb-[1px]">
+                    Buscar modelos
+                  </Button>
+                </div>
+                <p className="mt-1 text-[9.5px] text-faint">
+                  Informe a chave e clique em “Buscar modelos” para listar os modelos do provider. Você também pode digitar o modelo manualmente.
+                </p>
+              </div>
               <Input
                 label="Temperatura"
                 type="number"
@@ -432,7 +495,7 @@ export function AgentTraining({ onTest }: AgentTrainingProps) {
             </div>
             <p className="mt-2 text-[9.5px] leading-relaxed text-faint">
               <KeyRound size={11} className="mr-1 inline-block" />
-              Para segurança, configure a chave da IA no servidor (ex.: <code>OPENAI_API_KEY</code> na Vercel). O simulador/API usa a variável de ambiente.
+              Você pode colar a chave da API aqui (salva na configuração do agente, protegida por RLS do Supabase) ou configurar no servidor via variável de ambiente (<code>OPENAI_API_KEY</code>, <code>GROQ_API_KEY</code>, etc.). A chave é usada apenas pelas rotas de API do servidor.
             </p>
           </div>
 
