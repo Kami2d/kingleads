@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server'
 
+type ModelInfo = { id: string; free?: boolean; note?: string }
+
 function getProviderConfig(provider?: string) {
   const p = provider || 'openai'
   if (p === 'gemini') {
@@ -38,13 +40,42 @@ function getProviderConfig(provider?: string) {
   }
 }
 
-const FALLBACK_MODELS: Record<string, string[]> = {
-  openai: ['gpt-4.1-mini', 'gpt-4.1', 'gpt-4o-mini', 'gpt-4o'],
-  gemini: ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash'],
-  anthropic: ['claude-sonnet-4-5', 'claude-haiku-4-5', 'claude-opus-4-1'],
-  groq: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'mixtral-8x7b-32768'],
-  openrouter: ['openai/gpt-4.1-mini', 'anthropic/claude-sonnet-4.5', 'google/gemini-2.5-flash'],
+const FALLBACK_MODELS: Record<string, ModelInfo[]> = {
+  openai: [
+    { id: 'gpt-4.1-mini', note: 'pago' },
+    { id: 'gpt-4.1', note: 'pago' },
+    { id: 'gpt-4o-mini', note: 'pago' },
+    { id: 'gpt-4o', note: 'pago' },
+  ],
+  gemini: [
+    { id: 'gemini-2.5-flash', free: true, note: 'camada grátis disponível' },
+    { id: 'gemini-2.5-pro', note: 'pago/plano' },
+    { id: 'gemini-2.0-flash', free: true, note: 'camada grátis disponível' },
+  ],
+  anthropic: [
+    { id: 'claude-sonnet-4-5', note: 'pago' },
+    { id: 'claude-haiku-4-5', note: 'pago' },
+    { id: 'claude-opus-4-1', note: 'pago' },
+  ],
+  groq: [
+    { id: 'llama-3.3-70b-versatile', free: true, note: 'camada grátis disponível' },
+    { id: 'llama-3.1-8b-instant', free: true, note: 'camada grátis disponível' },
+    { id: 'mixtral-8x7b-32768', free: true, note: 'camada grátis disponível' },
+  ],
+  openrouter: [
+    { id: 'openai/gpt-4.1-mini', note: 'pago' },
+    { id: 'anthropic/claude-sonnet-4.5', note: 'pago' },
+    { id: 'google/gemini-2.5-flash', note: 'pago' },
+  ],
   custom: [],
+}
+
+function isFreeOpenRouter(m: any) {
+  const id = String(m?.id || '')
+  if (id.endsWith(':free')) return true
+  const prompt = Number(m?.pricing?.prompt)
+  const completion = Number(m?.pricing?.completion)
+  return Number.isFinite(prompt) && Number.isFinite(completion) && prompt === 0 && completion === 0
 }
 
 export async function POST(request: Request) {
@@ -65,7 +96,6 @@ export async function POST(request: Request) {
       )
     }
 
-    // Anthropic models endpoint differs; return sensible defaults plus allow manual input.
     if (provider === 'anthropic') {
       return NextResponse.json({ models: FALLBACK_MODELS.anthropic, source: 'fallback' })
     }
@@ -85,13 +115,20 @@ export async function POST(request: Request) {
     }
 
     const raw = Array.isArray(data?.data) ? data.data : Array.isArray(data?.models) ? data.models : []
-    const models = raw
-      .map((m: any) => String(m?.id || m?.name || '').trim())
-      .filter(Boolean)
-      .filter((id: string) => !/(embed|whisper|tts|moderation|image|audio|realtime)/i.test(id))
-      .slice(0, 80)
+    const models: ModelInfo[] = raw
+      .map((m: any) => {
+        const id = String(m?.id || m?.name || '').trim()
+        if (!id) return null
+        if (/(embed|whisper|tts|moderation|image|audio|realtime)/i.test(id)) return null
+        const free = provider === 'openrouter' ? isFreeOpenRouter(m) : undefined
+        return { id, free, note: free ? 'grátis' : undefined } as ModelInfo
+      })
+      .filter(Boolean) as ModelInfo[]
 
-    const unique = Array.from(new Set(models))
+    const dedup = new Map<string, ModelInfo>()
+    for (const m of models) if (!dedup.has(m.id)) dedup.set(m.id, m)
+    const unique = Array.from(dedup.values()).slice(0, 80)
+
     return NextResponse.json({
       models: unique.length > 0 ? unique : FALLBACK_MODELS[provider] || [],
       source: unique.length > 0 ? 'provider' : 'fallback',

@@ -92,7 +92,7 @@ export function AgentTraining({ onTest }: AgentTrainingProps) {
   const [errors, setErrors] = useState<{ name?: string; instructions?: string }>({})
   const [testingAi, setTestingAi] = useState(false)
   const [loadingModels, setLoadingModels] = useState(false)
-  const [models, setModels] = useState<string[]>([])
+  const [models, setModels] = useState<Array<{ id: string; free?: boolean; note?: string }>>([])
 
   useEffect(() => {
     setForm(agentSettings)
@@ -200,11 +200,15 @@ export function AgentTraining({ onTest }: AgentTrainingProps) {
         body: JSON.stringify({ provider: form.ai.provider, apiKey: form.ai.apiKey || '' }),
       })
       const data = await res.json().catch(() => ({}))
-      const list = Array.isArray(data?.models) ? data.models.filter((m: any) => typeof m === 'string') : []
-      const merged = form.ai.model && !list.includes(form.ai.model) ? [form.ai.model, ...list] : list
+      const raw = Array.isArray(data?.models) ? data.models : []
+      const list = raw
+        .map((m: any) => (typeof m === 'string' ? { id: m } : { id: String(m?.id || ''), free: Boolean(m?.free), note: m?.note ? String(m.note) : undefined }))
+        .filter((m: any) => m.id)
+      const hasCurrent = form.ai.model && list.some((m: any) => m.id === form.ai.model)
+      const merged = form.ai.model && !hasCurrent ? [{ id: form.ai.model }, ...list] : list
       setModels(merged)
-      if (merged.length > 0 && !merged.includes(form.ai.model)) {
-        patch('ai', { ...form.ai, model: merged[0] })
+      if (merged.length > 0 && !merged.some((m: any) => m.id === form.ai.model)) {
+        patch('ai', { ...form.ai, model: merged[0].id })
       }
       if (data?.error) {
         toast({ title: 'Modelos carregados com aviso', description: String(data.error), tone: 'info' })
@@ -449,7 +453,10 @@ export function AgentTraining({ onTest }: AgentTrainingProps) {
                         label="Modelo"
                         value={form.ai.model}
                         onChange={(e) => patch('ai', { ...form.ai, model: e.target.value })}
-                        options={models.map((m) => ({ value: m, label: m }))}
+                        options={models.map((m) => ({
+                          value: m.id,
+                          label: m.free ? `${m.id} • Grátis` : m.note ? `${m.id} • ${m.note}` : m.id,
+                        }))}
                       />
                     ) : (
                       <Input
@@ -465,7 +472,7 @@ export function AgentTraining({ onTest }: AgentTrainingProps) {
                   </Button>
                 </div>
                 <p className="mt-1 text-[9.5px] text-faint">
-                  Informe a chave e clique em “Buscar modelos” para listar os modelos do provider. Você também pode digitar o modelo manualmente.
+                  Informe a chave e clique em “Buscar modelos” para listar os modelos do provider. Você também pode digitar o modelo manualmente. Indicadores: <span className="font-semibold text-[color:var(--success-ink)]">Grátis</span> = camada gratuita/free detectada; sem indicador = pago/plano ou verificação necessária.
                 </p>
               </div>
               <Input
