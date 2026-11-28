@@ -64,6 +64,15 @@ const aiProviderOptions = [
   { value: 'custom', label: 'API compatível (custom)' },
 ]
 
+const defaultModelByProvider: Record<string, string> = {
+  openai: 'gpt-4.1-mini',
+  gemini: 'gemini-2.5-flash',
+  anthropic: 'claude-sonnet-4-5',
+  groq: 'llama-3.3-70b-versatile',
+  openrouter: 'openai/gpt-4.1-mini',
+  custom: '',
+}
+
 const whatsappProviderOptions = [
   { value: 'none', label: 'Não conectado' },
   { value: 'meta_whatsapp', label: 'Meta WhatsApp Cloud API' },
@@ -518,7 +527,7 @@ export function AgentTraining({ onTest }: AgentTrainingProps) {
                   const provider = e.target.value as AgentSettings['ai']['provider']
                   setModels([])
                   setModelStatus({})
-                  patch('ai', { ...form.ai, provider, model: form.ai.model })
+                  patch('ai', { ...form.ai, provider, model: defaultModelByProvider[provider] || form.ai.model })
                 }}
                 options={aiProviderOptions}
               />

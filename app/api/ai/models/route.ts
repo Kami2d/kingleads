@@ -49,8 +49,12 @@ const FALLBACK_MODELS: Record<string, ModelInfo[]> = {
   ],
   gemini: [
     { id: 'gemini-2.5-flash', free: true, note: 'camada grátis disponível' },
+    { id: 'gemini-2.5-flash-lite', free: true, note: 'camada grátis disponível' },
     { id: 'gemini-2.5-pro', note: 'pago/plano' },
     { id: 'gemini-2.0-flash', free: true, note: 'camada grátis disponível' },
+    { id: 'gemini-2.0-flash-lite', free: true, note: 'camada grátis disponível' },
+    { id: 'gemini-1.5-flash', free: true, note: 'camada grátis disponível' },
+    { id: 'gemini-1.5-pro', note: 'pago/plano' },
   ],
   anthropic: [
     { id: 'claude-sonnet-4-5', note: 'pago' },
