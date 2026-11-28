@@ -4,6 +4,12 @@ type Msg = { role: 'system' | 'user' | 'assistant'; content: string }
 
 function getProviderConfig(provider?: string) {
   const p = provider || 'openai'
+  if (p === 'gemini') {
+    return {
+      baseUrl: process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta/openai',
+      apiKey: process.env.GEMINI_API_KEY || process.env.AI_API_KEY || '',
+    }
+  }
   if (p === 'groq') {
     return {
       baseUrl: process.env.GROQ_BASE_URL || 'https://api.groq.com/openai/v1',
@@ -56,7 +62,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            'Provider Anthropic requer formato de API diferente. Para testar rápido, use OpenAI, Groq, OpenRouter ou custom compatível com OpenAI.',
+            'Provider Anthropic requer formato de API diferente. Para testar rápido, use OpenAI, Gemini, Groq, OpenRouter ou custom compatível com OpenAI.',
         },
         { status: 400 },
       )
@@ -68,7 +74,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            'Informe a chave de API da IA na configuração do agente ou configure OPENAI_API_KEY/GROQ_API_KEY/OPENROUTER_API_KEY/AI_API_KEY no servidor.',
+            'Informe a chave de API da IA na configuração do agente ou configure OPENAI_API_KEY/GEMINI_API_KEY/GROQ_API_KEY/OPENROUTER_API_KEY/AI_API_KEY no servidor.',
         },
         { status: 400 },
       )

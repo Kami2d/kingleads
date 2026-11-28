@@ -57,6 +57,7 @@ const channelRows = [
 
 const aiProviderOptions = [
   { value: 'openai', label: 'OpenAI' },
+  { value: 'gemini', label: 'Google Gemini' },
   { value: 'anthropic', label: 'Anthropic' },
   { value: 'groq', label: 'Groq' },
   { value: 'openrouter', label: 'OpenRouter' },

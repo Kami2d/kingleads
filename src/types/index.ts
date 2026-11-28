@@ -225,7 +225,7 @@ export interface Activity {
 
 export type AgentTone = 'formal' | 'amigavel' | 'direto' | 'consultivo'
 
-export type AgentAiProvider = 'openai' | 'anthropic' | 'groq' | 'openrouter' | 'custom'
+export type AgentAiProvider = 'openai' | 'gemini' | 'anthropic' | 'groq' | 'openrouter' | 'custom'
 export type AgentChannelProvider = 'none' | 'meta_whatsapp' | 'evolution' | 'zapi' | 'webhook'
 
 export interface AgentAiConfig {

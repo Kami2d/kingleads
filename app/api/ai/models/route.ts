@@ -2,6 +2,12 @@ import { NextResponse } from 'next/server'
 
 function getProviderConfig(provider?: string) {
   const p = provider || 'openai'
+  if (p === 'gemini') {
+    return {
+      baseUrl: process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta/openai',
+      apiKey: process.env.GEMINI_API_KEY || process.env.AI_API_KEY || '',
+    }
+  }
   if (p === 'groq') {
     return {
       baseUrl: process.env.GROQ_BASE_URL || 'https://api.groq.com/openai/v1',
@@ -34,6 +40,7 @@ function getProviderConfig(provider?: string) {
 
 const FALLBACK_MODELS: Record<string, string[]> = {
   openai: ['gpt-4.1-mini', 'gpt-4.1', 'gpt-4o-mini', 'gpt-4o'],
+  gemini: ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash'],
   anthropic: ['claude-sonnet-4-5', 'claude-haiku-4-5', 'claude-opus-4-1'],
   groq: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'mixtral-8x7b-32768'],
   openrouter: ['openai/gpt-4.1-mini', 'anthropic/claude-sonnet-4.5', 'google/gemini-2.5-flash'],
