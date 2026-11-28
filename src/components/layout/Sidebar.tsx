@@ -154,9 +154,7 @@ export function Sidebar({
             )}
           >
             {!collapsed ? (
-              <span className="px-1 text-[9px] font-medium tracking-wide text-faint">
-                v1.0 · MVP
-              </span>
+              <span className="px-1 text-[9px] font-medium tracking-wide text-faint">v1.0</span>
             ) : null}
             <button
               type="button"
