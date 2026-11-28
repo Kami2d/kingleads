@@ -448,7 +448,7 @@ export function SettingsPage() {
         </aside>
 
         {/* Content ---------------------------------------------------- */}
-        <AnimatePresence mode="wait" initial={false}>
+        <AnimatePresence mode="popLayout" initial={false}>
           <motion.div
             key={tab}
             initial={{ opacity: 0, y: 7 }}

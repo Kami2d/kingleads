@@ -143,7 +143,7 @@ export function AgentPage() {
         </motion.div>
       ) : null}
 
-      <AnimatePresence mode="wait" initial={false}>
+      <AnimatePresence mode="popLayout" initial={false}>
         <motion.div
           key={tab}
           initial={{ opacity: 0, y: 8 }}
