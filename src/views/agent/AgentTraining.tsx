@@ -72,6 +72,56 @@ const whatsappProviderOptions = [
   { value: 'webhook', label: 'Webhook genérico' },
 ]
 
+const whatsappTutorials: Record<string, { title: string; steps: string[]; env?: string[] }> = {
+  meta_whatsapp: {
+    title: 'Meta WhatsApp Cloud API (oficial)',
+    steps: [
+      'Crie um app em developers.facebook.com e adicione o produto WhatsApp.',
+      'No WhatsApp Manager, conecte/valide um número de teste ou número comercial.',
+      'Copie o Phone Number ID e o WhatsApp Business Account ID e preencha aqui.',
+      'Defina um token de verificação e configure o webhook na Meta apontando para a URL deste agente.',
+      'No webhook da Meta, assine o campo messages. A verificação GET usa o token de verificação.',
+      'Configure no servidor (Vercel/env): META_WHATSAPP_TOKEN (token de acesso) e WHATSAPP_VERIFY_TOKEN/META_VERIFY_TOKEN.',
+      'Implemente/envie respostas pelo endpoint da Cloud API: POST https://graph.facebook.com/v20.0/{PHONE_NUMBER_ID}/messages.',
+    ],
+    env: ['META_WHATSAPP_TOKEN', 'WHATSAPP_VERIFY_TOKEN'],
+  },
+  evolution: {
+    title: 'Evolution API',
+    steps: [
+      'Instale/hospede a Evolution API ou use um provedor que forneça a instância.',
+      'Crie uma instância e conecte o WhatsApp pelo QR Code no painel da Evolution.',
+      'Preencha aqui a Base URL e o nome da Instância.',
+      'Configure o webhook da instância para a URL deste agente (eventos de mensagens recebidas).',
+      'Guarde a API key da Evolution no servidor (env EVOLUTION_API_KEY) e não no frontend.',
+      'Para enviar mensagens, o backend chama a Evolution (ex.: POST /message/sendText/{instance}) com a API key.',
+    ],
+    env: ['EVOLUTION_API_KEY', 'EVOLUTION_BASE_URL'],
+  },
+  zapi: {
+    title: 'Z-API',
+    steps: [
+      'Crie sua conta/instância no painel da Z-API e conecte o WhatsApp pelo QR Code.',
+      'Copie o Instance ID e o Client Token e preencha aqui.',
+      'Configure o webhook de mensagens recebidas no painel da Z-API para a URL deste agente.',
+      'Guarde tokens sensíveis no servidor (env ZAPI_TOKEN e ZAPI_CLIENT_TOKEN).',
+      'Para enviar mensagens, o backend chama a API da Z-API usando os tokens do servidor.',
+    ],
+    env: ['ZAPI_TOKEN', 'ZAPI_CLIENT_TOKEN'],
+  },
+  webhook: {
+    title: 'Webhook genérico / Chatbot externo',
+    steps: [
+      'Use este modo para conectar um chatbot/plataforma externa que consiga chamar webhooks.',
+      'Aponte o webhook de entrada da plataforma para a URL deste agente.',
+      'Configure o token de verificação, se a plataforma suportar.',
+      'No backend, adapte /api/webhooks/whatsapp/[agentId] para validar assinatura, mapear payload e responder.',
+      'Para resposta automática, chame /api/ai/chat com o contexto do agente e envie a resposta pela API da plataforma.',
+    ],
+    env: ['WHATSAPP_VERIFY_TOKEN'],
+  },
+}
+
 function greetingFor(tone: AgentTone, name: string) {
   if (tone === 'formal') {
     return `Olá! Sou ${name}, assistente virtual da KingLeads. Como posso contribuir com o seu projeto hoje?`
@@ -550,6 +600,29 @@ export function AgentTraining({ onTest }: AgentTrainingProps) {
               <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Input label="Instance ID" value={form.integration.zapiInstanceId} onChange={(e) => patch('integration', { ...form.integration, zapiInstanceId: e.target.value })} />
                 <Input label="Client Token" value={form.integration.zapiClientToken} onChange={(e) => patch('integration', { ...form.integration, zapiClientToken: e.target.value })} />
+              </div>
+            ) : null}
+
+            {form.integration.whatsappProvider !== 'none' && whatsappTutorials[form.integration.whatsappProvider] ? (
+              <div className="mt-3 rounded-[10px] border border-[color:var(--line)] bg-[color:var(--bg)] p-3 shadow-[var(--shadow-in-sm)]">
+                <p className="text-[10.5px] font-semibold text-ink">
+                  Passo a passo: {whatsappTutorials[form.integration.whatsappProvider].title}
+                </p>
+                <ol className="mt-2 space-y-1.5 text-[9.5px] leading-relaxed text-muted">
+                  {whatsappTutorials[form.integration.whatsappProvider].steps.map((step, i) => (
+                    <li key={i} className="flex gap-2">
+                      <span className="mt-0.5 grid h-4 w-4 flex-none place-items-center rounded-full bg-[color:var(--accent-soft)] text-[8px] font-bold text-[color:var(--accent-ink)]">
+                        {i + 1}
+                      </span>
+                      <span>{step}</span>
+                    </li>
+                  ))}
+                </ol>
+                {whatsappTutorials[form.integration.whatsappProvider].env?.length ? (
+                  <p className="mt-2 text-[9px] text-faint">
+                    Variáveis de servidor sugeridas: {whatsappTutorials[form.integration.whatsappProvider].env!.map((v) => <code key={v} className="mr-1 rounded bg-[color:var(--surface-soft)] px-1 py-0.5">{v}</code>)}
+                  </p>
+                ) : null}
               </div>
             ) : null}
 
